@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Награды</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", sans-serif; }
+  .p { position: absolute; transform: translateY(-50%); white-space: nowrap; line-height: 1.15; font-weight: 700; padding: 1px 7px; border-radius: 2px;
+    color: #ecdfc2; background: linear-gradient(180deg, #231c13, #110d09); border: 1px solid #8c6f3f; box-shadow: inset 0 0 0 1px #080604, 0 2px 6px rgba(0, 0, 0, .8); text-shadow: 0 1px 0 #000; }
+  .p.best { background: linear-gradient(180deg, #33582a, #17290f); border-color: #ecd49a; color: #fff; box-shadow: inset 0 0 0 1px #080604, 0 0 10px rgba(236, 212, 154, .65); }
+  .p.skip { color: #8f8573; }
+  .p.np { border-color: #d4a84f; color: #d4a84f; }
+  .p.nf { border-color: #e0584a; color: #e0584a; }
+  #head, #status { white-space: pre-line; max-width: 640px;  position: absolute; left: 20px; top: 20px; font-family: 'Palatino Linotype', Georgia, serif; font-weight: 700; padding: 3px 12px; border-radius: 2px; color: #fff;
+    background: linear-gradient(180deg, #33582a, #17290f); border: 1px solid #ecd49a; box-shadow: inset 0 0 0 1px #080604, 0 0 12px rgba(236, 212, 154, .5); }
+  #head { font-size: 17px; }
+  #status { font-size: 15px; background: linear-gradient(180deg, #231c13, #110d09); border-color: #d4a84f; }
+  #status.err { border-color: #e0584a; }
+  img.cur { height: 1.1em; width: auto; vertical-align: -0.2em; }
+  .p.c { transform: translate(-50%, -100%); padding: 0 2px; white-space: pre; text-align: center; line-height: 1.05; background: rgba(12, 9, 6, .86); }
+  .p.c.best { background: rgba(35, 66, 27, .94); }
+  #head small { display: block; font: 12px "Segoe UI", sans-serif; color: #d9cfb6; }
+</style></head>
+<body><div id="root"></div>
+<script src="/i18n.js"></script><script src="/ui-lang.js"></script>
+<script>
+I18n.applyDom(document);
+document.title = I18n.t('Награды');
+const T = I18n.t;
+// Окно прозрачное и пропускает мышь. Данные присылает главный процесс: __show({ rows, bestIndex, scale, width, height }) или __status(text, isError)
+const root = document.getElementById('root');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// в сообщении об ошибке несколько строк
+window.__status = (text, isErr) => { root.innerHTML = text ? `<div id="status" class="${isErr ? 'err' : ''}">${esc(text)}</div>` : ''; };
+window.__show = (d) => {
+  const sf = d.scale || 1;
+  const hs = d.rows.map((r) => r.h).sort((a, b) => a - b);
+  const px = Math.max(11, Math.min(26, (hs[Math.floor(hs.length / 2)] || 12) / sf * 1.5));
+  let html = '';
+  const best = d.rows.find((r) => r.kind === 'best');
+  if (best) html += `<div id="head">${esc(T('Лучшая награда: {0} — {1}', best.name, best.text.replace('★ ', '')))}</div>`;
+  else if (d.rows.length) html += `<div id="head" style="background:linear-gradient(180deg,#231c13,#110d09);border-color:#d4a84f">${T('Нет награды с известной ценой выше порога')}</div>`;
+  for (const r of d.rows) {
+    const x = (r.x + r.w) / sf + 10, y = (r.y + r.h / 2) / sf;
+    html += `<div class="p ${r.kind}" style="left:${x}px;top:${y}px;font-size:${px}px">${esc(r.text)}</div>`;
+  }
+  if (!d.rows.length) html = `<div id="status" class="err">${T('Не вижу ни предмета под курсором, ни наград на экране. Предмет: наведи на него курсор и нажми клавишу. Экспедиция и ритуал: открой окно наград и нажми клавишу.')}</div>`;
+  root.innerHTML = html;
+};
+
+// ---- награды ритуала: в окне нет названий, предметы узнаются по картинкам ----
+window.__showRitual = (d) => {
+  const sf = d.scale || 1;
+  if (!d.labels.length) return window.__status(T(d.missing ? 'Картинки предметов ещё загружаются, повтори через минуту.' : 'В окне ритуала нет знакомых наград. Редкие вещи: наведи на них курсор и нажми ту же клавишу.'), true);
+  const px = Math.max(10, Math.min(18, d.labels[0].size / sf * 0.22));
+  let html = `<div id="head">${esc(d.head || T('Награды ниже порога'))}<small>${d.missing ? T('Картинки ещё загружаются (не хватает {0}), повтори через минуту. ', d.missing) : ''}${T('Редкие вещи не оцениваются.')}${d.uniques ? T(' У уников средняя цена: ролы по картинке не видны.') : ''}${d.families ? T(' Где две цены: обычная, Greater и Perfect выглядят одинаково, наведи и проверь.') : ''}</small></div>`;
+  for (const l of d.labels) {
+    html += `<div class="p c ${l.kind}" style="left:${(l.x + l.width / 2) / sf}px;top:${(l.y + l.height) / sf}px;font-size:${px}px">${esc(l.text)}</div>`;
+  }
+  root.innerHTML = html;
+};
+</script><script src="/ritual.js"></script><script src="/ritual-view.js"></script><script src="/icons.js"></script></body></html>

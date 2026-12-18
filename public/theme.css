@@ -1,0 +1,143 @@
+/* Тема в духе Path of Exile 2: тёмный камень, бронза, золото, засечный шрифт заголовков, рамки как у окна предмета.
+   Без внешних картинок и шрифтов: всё рисуется CSS. Подключается ПОСЛЕ стилей страницы и перекрашивает её. */
+:root {
+  --bg: #0c0a08; --panel: #17130f; --panel2: #211a13; --line: #3a2f21; --bronze: #6e5733; --bronze2: #8c6f3f;
+  --gold: #c9a45c; --gold2: #ecd49a; --text: #d8cfbf; --muted: #8f8573; --accent: #d4a84f;
+  --good: #86d472; --bad: #e0584a; --blue: #8888ff;
+  --serif: 'Palatino Linotype', 'Book Antiqua', Constantia, Georgia, serif;
+  --sans: 'Segoe UI', system-ui, sans-serif;
+  --diamond: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='9' viewBox='0 0 11 9'><path d='M5.5 0 L10.5 4.5 L5.5 9 L0.5 4.5 Z' fill='%23ecd49a' stroke='%236e5733' stroke-width='1'/></svg>");
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; color: var(--text); font: 14px/1.45 var(--sans);
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(120, 85, 40, .22), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(255, 240, 210, .012) 0 2px, transparent 2px 5px),
+    #0c0a08;
+  background-attachment: fixed;
+}
+::selection { background: rgba(212, 168, 79, .35); }
+.muted { color: var(--muted); }
+.err { color: var(--bad); }
+.ok { color: var(--good); }
+
+/* ---- заголовки ---- */
+h1, h2 { font-family: var(--serif); font-weight: 700; color: var(--gold2); letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 12px rgba(212, 168, 79, .25); }
+h1 { font-size: 21px; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+h2::after { content: ''; display: block; height: 9px; margin-top: 7px; background: var(--diamond) center / 11px 9px no-repeat, linear-gradient(90deg, transparent, var(--bronze2) 18%, var(--gold) 50%, var(--bronze2) 82%, transparent) center / 100% 1px no-repeat; }
+
+/* ---- рамки панелей ---- */
+.card, .panel, #frame {
+  position: relative; border-radius: 3px; border: 1px solid #5d4828;
+  background: linear-gradient(180deg, #1c1712 0%, #120f0b 100%);
+  box-shadow: inset 0 0 0 1px #080604, inset 0 1px 0 rgba(255, 225, 160, .08), inset 0 0 30px rgba(0, 0, 0, .55), 0 3px 10px rgba(0, 0, 0, .55);
+}
+/* золотые уголки */
+.card::before, .panel::before, #frame::before {
+  content: ''; position: absolute; inset: 3px; pointer-events: none; opacity: .8;
+  background:
+    linear-gradient(var(--gold), var(--gold)) 0 0 / 14px 1px no-repeat, linear-gradient(var(--gold), var(--gold)) 0 0 / 1px 14px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) 100% 0 / 14px 1px no-repeat, linear-gradient(var(--gold), var(--gold)) 100% 0 / 1px 14px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) 0 100% / 14px 1px no-repeat, linear-gradient(var(--gold), var(--gold)) 0 100% / 1px 14px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) 100% 100% / 14px 1px no-repeat, linear-gradient(var(--gold), var(--gold)) 100% 100% / 1px 14px no-repeat;
+}
+
+/* ---- кнопки и поля ---- */
+button, input, select, textarea { font: inherit; color: var(--text); }
+button {
+  cursor: pointer; border-radius: 2px; padding: 5px 13px; color: #ead9b4; border: 1px solid var(--bronze);
+  background: linear-gradient(180deg, #3b2f20 0%, #261d13 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 170, .16), inset 0 0 0 1px #0a0705, 0 1px 3px rgba(0, 0, 0, .6);
+}
+button:hover { border-color: var(--gold); color: #fff3d2; background: linear-gradient(180deg, #4a3b27 0%, #2d2216 100%); box-shadow: inset 0 1px 0 rgba(255, 230, 170, .22), inset 0 0 0 1px #0a0705, 0 0 8px rgba(212, 168, 79, .35); }
+button:active { transform: translateY(1px); }
+button.primary { color: #1b1305; font-weight: 700; border-color: #f0d58f; background: linear-gradient(180deg, #e3bf72 0%, #a97c30 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px #5e4313, 0 1px 4px rgba(0, 0, 0, .7); }
+button.primary:hover { background: linear-gradient(180deg, #f0cf86 0%, #b98a38 100%); color: #120c03; }
+input, select, textarea {
+  border-radius: 2px; padding: 5px 9px; border: 1px solid #4a3a25; background: #0b0907;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .75);
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .75), 0 0 6px rgba(212, 168, 79, .35); }
+input[type=number] { width: 78px; }
+input[type=checkbox] { width: auto; accent-color: var(--accent); }
+select option { background: #15110d; }
+.kb { border-radius: 3px; border-color: var(--bronze); background: linear-gradient(#2c2318, #1a140d); color: var(--gold2); font-family: var(--sans); }
+
+/* ---- таблицы ---- */
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 7px; text-align: left; border-bottom: 1px solid #2c2318; }
+th { color: var(--gold); font: 600 11px var(--serif); letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--bronze); }
+td.n, th.n { text-align: right; }
+tr:hover td { background: rgba(212, 168, 79, .05); }
+.best td { color: var(--good); font-weight: 650; }
+.skip td { color: var(--muted); text-decoration: line-through; }
+.nf td { color: var(--bad); }
+.up { color: var(--good); } .down { color: var(--bad); }
+
+/* ---- метки ---- */
+.chip { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 2px; background: #1a140d; border: 1px solid #4a3a25; color: var(--muted); }
+.chip.warn { color: var(--accent); border-color: #7a5f33; }
+
+/* ---- окно результата (окно цены и вкладка хаба) ---- */
+.pv .head { position: relative; text-align: center; padding: 7px 10px 6px; margin-bottom: 8px; border: 1px solid #5d4828;
+  background: linear-gradient(180deg, #2b2218 0%, #17120d 100%); box-shadow: inset 0 0 0 1px #080604, inset 0 0 18px rgba(0, 0, 0, .5); }
+.pv .head.Magic { border-color: #4a4aa0; background: linear-gradient(180deg, #1e2040, #12121f); }
+.pv .head.Rare { border-color: #8f8a2e; background: linear-gradient(180deg, #34311a, #17150b); }
+.pv .head.Unique { border-color: #af6025; background: linear-gradient(180deg, #3d2410, #1a0f07); }
+.pv .head.Currency { border-color: #8d805a; }
+.pv .head.Gem { border-color: #1a7d77; background: linear-gradient(180deg, #11302e, #0c1a19); }
+.pv .nm { font: 700 19px var(--serif); letter-spacing: .03em; text-shadow: 0 1px 0 #000, 0 0 10px currentColor; }
+.pv .base { font: 400 14px var(--serif); opacity: .85; margin-top: -1px; }
+.pv .nm.Normal, .pv .base.Normal { color: #fff; } .pv .nm.Magic, .pv .base.Magic { color: #8888ff; } .pv .nm.Rare, .pv .base.Rare { color: #ffff77; }
+.pv .nm.Unique, .pv .base.Unique { color: #e9923f; } .pv .nm.Currency, .pv .base.Currency { color: #d9cda6; } .pv .nm.Gem, .pv .base.Gem { color: #2fd0c6; }
+.pv .head .chips { margin-top: 5px; }
+.pv .head .art { height: 84px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.pv .head .art img { max-height: 84px; max-width: 140px; }
+.pv .big { font: 700 28px var(--sans); color: var(--gold2); text-shadow: 0 1px 0 #000, 0 0 14px rgba(212, 168, 79, .4); }
+.pv .sum { border: 1px solid #4a3a25; border-radius: 2px; padding: 9px 12px; margin: 8px 0; background: linear-gradient(180deg, #1a150f, #110e0a); box-shadow: inset 0 0 0 1px #080604, inset 0 0 20px rgba(0, 0, 0, .5); }
+.pv .sub { color: var(--muted); font-size: 12px; }
+.pv .mods { margin-top: 10px; }
+.pv .mods > .sub { font: 600 11px var(--serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); padding-bottom: 5px; margin-bottom: 4px !important;
+  background: var(--diamond) center bottom / 11px 9px no-repeat, linear-gradient(90deg, transparent, var(--bronze2) 20%, var(--gold) 50%, var(--bronze2) 80%, transparent) center bottom / 100% 1px no-repeat; }
+.pv .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.pv label.mod { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.pv label.mod .t { flex: 1; min-width: 0; color: #8a9bd8; } /* моды синеватым, как в игре */
+.pv label.mod input[type=number] { width: 82px; flex: none; }
+.pv label.mod.off .t { opacity: .5; }
+.pv .note { color: var(--accent); font-size: 12px; margin-top: 4px; }
+.pv .mods .props-title { font: 600 11px var(--serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin: 8px 0 3px; }
+.pv .prop { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
+.pv .prop .t { flex: 1; min-width: 0; }
+.pv .prop label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.pv .prop input[type=number] { width: 82px; flex: none; }
+.pv .prop input[type=radio] { accent-color: var(--accent); }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid #3a2f21; border-top-color: var(--accent); border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
+/* ---- иконки валюты ---- */
+img.cur { height: 1.15em; width: auto; vertical-align: -0.2em; margin-left: 1px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .8)); }
+.pv .big img.cur { height: 1em; vertical-align: -0.12em; }
+
+/* ---- подписи цен на картинке (страница наград) ---- */
+.lbl { border-radius: 2px !important; color: #ecdfc2 !important; border: 1px solid #7a5f33 !important;
+  background: linear-gradient(180deg, #221b13, #120e0a) !important; box-shadow: inset 0 0 0 1px #080604, 0 1px 3px rgba(0, 0, 0, .7); }
+.lbl.best { background: linear-gradient(180deg, #2f5224, #17290f) !important; border-color: var(--gold) !important; color: #fff !important; box-shadow: inset 0 0 0 1px #080604, 0 0 9px rgba(212, 168, 79, .6); }
+.lbl.nf { color: var(--bad) !important; border-color: var(--bad) !important; }
+
+/* ---- полосы прокрутки ---- */
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track { background: #0b0907; }
+::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #4b3b26, #33271a); border: 1px solid #0b0907; border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #6e5733, #46361f); }
+
+/* ---- «Где выбить» ---- */
+.where { margin-top: 10px; padding: 8px 11px 9px; border: 1px solid #4a3a25; border-radius: 2px; background: linear-gradient(180deg, #17120d, #100d09); box-shadow: inset 0 0 0 1px #080604; }
+.where .wt { font: 600 11px var(--serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+.where .wt.boss { margin-top: 9px; }
+.where .wl { font-size: 12.5px; margin-bottom: 3px; }
+.where .wn { font-size: 11px; color: var(--muted); margin-top: 5px; }
+.where a { color: var(--gold2); }
+.where table.loot td { font-size: 12.5px; padding: 3px 4px; }
+.where table.loot td.u { color: #e9923f; }

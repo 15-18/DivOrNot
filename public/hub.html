@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>DivOrNot</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  #app { display: flex; height: 100%; }
+  nav { width: 208px; padding: 14px 10px; display: flex; flex-direction: column; gap: 3px; position: relative;
+    background: linear-gradient(180deg, #1d1710 0%, #0f0c09 100%); border-right: 1px solid #5d4828; box-shadow: inset -1px 0 0 #080604, 3px 0 14px rgba(0, 0, 0, .6); }
+  nav h1 { font-size: 20px; margin: 2px 6px 4px; text-align: center; }
+  nav h1 span { color: var(--accent); }
+  nav .logo { height: 9px; margin: 0 8px 12px; background: var(--diamond) center / 11px 9px no-repeat, linear-gradient(90deg, transparent, var(--bronze2) 18%, var(--gold) 50%, var(--bronze2) 82%, transparent) center / 100% 1px no-repeat; }
+  nav button { text-align: left; background: transparent; border: 1px solid transparent; box-shadow: none; padding: 9px 12px; border-radius: 2px; font: 600 14px var(--serif); letter-spacing: .04em; color: #b9ad94; }
+  nav button:hover { background: rgba(212, 168, 79, .07); border-color: #4a3a25; color: var(--gold2); box-shadow: none; }
+  nav button.on { color: var(--gold2); border-color: #6e5733; border-left: 3px solid var(--gold);
+    background: linear-gradient(90deg, rgba(212, 168, 79, .2), rgba(212, 168, 79, .04)); text-shadow: 0 0 10px rgba(212, 168, 79, .5); }
+  nav .grow { flex: 1; }
+  nav .foot { font: 12px var(--serif); color: var(--muted); padding: 0 6px; text-align: center; }
+  main { flex: 1; min-width: 0; position: relative; }
+  .tab { display: none; position: absolute; inset: 0; overflow: auto; padding: 18px 22px; }
+  .tab.on { display: block; }
+  #tab-rewards { padding: 0; overflow: hidden; }
+  #tab-rewards iframe { width: 100%; height: 100%; border: 0; background: var(--bg); }
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; height: 100%; }
+  .col { min-height: 0; overflow: auto; padding: 3px; }
+  textarea#paste { width: 100%; height: 120px; resize: vertical; font-family: Consolas, monospace; font-size: 12px; }
+  .hist { margin-top: 12px; }
+  .hist .it { padding: 6px 9px; border: 1px solid #3a2f21; border-radius: 2px; margin-bottom: 6px; cursor: pointer; background: linear-gradient(180deg, #1a150f, #110e0a); box-shadow: inset 0 0 0 1px #080604; }
+  .hist .it:hover { border-color: var(--bronze2); }
+  .hist .it.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px #080604, 0 0 8px rgba(212, 168, 79, .3); }
+  .hist .it .a { font: 700 14px var(--serif); color: var(--gold2); }
+  .kb { display: inline-block; padding: 0 7px; border: 1px solid var(--bronze); border-bottom-width: 2px; font-size: 12px; }
+  .card { padding: 14px 18px; margin-bottom: 14px; max-width: 780px; }
+  .f { display: grid; grid-template-columns: 240px 1fr; gap: 9px 14px; align-items: center; max-width: 580px; }
+  .f label { color: #c4b89f; }
+  .f input, .f select { width: 100%; }
+  .f input[type=number] { width: 120px; }
+  label.chk { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: #c4b89f; cursor: pointer; }
+  /* окно программы без системной рамки: перетаскивается за заголовок, закрывается крестиком */
+  body.app nav h1, body.app nav .logo { app-region: drag; }
+  #close { display: none; position: fixed; top: 6px; right: 8px; z-index: 10; width: 28px; height: 28px; padding: 0; line-height: 1; }
+  body.app #close { display: block; }
+  /* в программе окно небольшое: отступы плотнее, справа место под крестик */
+  body.app nav { width: 168px; padding: 10px 7px; }
+  body.app .tab { padding: 10px 44px 10px 12px; }
+  body.app .card { padding: 11px 14px; margin-bottom: 10px; }
+  body.app .card h2 { margin-bottom: 9px; }
+  body.app .f { grid-template-columns: 196px 1fr; gap: 7px 10px; }
+  body.app .f label { font-size: 13px; line-height: 1.25; }
+</style></head>
+<body>
+<button id="close" title="Закрыть (Esc)">✕</button>
+<div id="app">
+  <nav>
+    <h1>Div<span>Or</span>Not</h1>
+    <div class="logo"></div>
+    <button data-tab="price" data-test hidden>Прайс-чекер</button>
+    <button data-tab="rewards" data-test hidden>Награды: экспедиция и ритуал</button>
+    <button data-tab="status">Состояние</button>
+    <button data-tab="settings" class="on">Настройки</button>
+    <button data-tab="about">О программе <span id="newVer" class="err" hidden>●</span></button>
+    <div class="grow"></div>
+    <div class="foot" id="foot"></div>
+  </nav>
+  <main>
+    <section class="tab" id="tab-price">
+      <div class="grid">
+        <div class="col">
+          <div class="card" style="margin-bottom:10px">
+            В игре: наведи курсор на предмет и нажми <span class="kb" id="kPrice">Ctrl+D</span>. Цена появится рядом с курсором.
+            <div style="margin-top:4px">Открыто окно наград <b>экспедиции</b> или <b>ритуала</b>: нажми ту же клавишу, не наводя курсор на предмет, и цены появятся поверх игры.</div>
+          </div>
+          <div class="muted" style="font-size:12px;margin-bottom:4px">Или вставь текст предмета (в игре Ctrl+C на предмете), чтобы проверить без игры:</div>
+          <textarea id="paste" placeholder="Item Class: Rings&#10;Rarity: Rare&#10;…"></textarea>
+          <div style="margin-top:6px"><button class="primary" id="go">Оценить</button> <button id="demo">Пример</button></div>
+          <div class="hist" id="hist"></div>
+        </div>
+        <div class="col"><div id="view" style="max-width:640px"></div></div>
+      </div>
+    </section>
+    <section class="tab" id="tab-rewards"><iframe data-src="/rewards.html?test" title="Награды экспедиции"></iframe></section>
+    <section class="tab" id="tab-status">
+      <div class="card"><h2>Состояние сайтов</h2>
+        <div class="muted" style="margin-bottom:8px">Показывает, работает ли всё, откуда программа берёт данные: так видно, на чьей стороне проблема.</div>
+        <button class="primary" id="stCheck">Проверить связь</button>
+        <div id="stView" style="margin-top:12px"></div>
+      </div>
+    </section>
+    <section class="tab on" id="tab-settings">
+      <div class="card"><h2>Общее</h2>
+        <div id="hkStatus" style="margin-bottom:8px"></div>
+        <div class="f">
+          <label for="sLeague">Лига</label>
+          <select id="sLeague"></select>
+          <label for="sLang">Язык интерфейса</label>
+          <select id="sLang"><option value="auto">Как в Windows</option><option value="ru">Русский</option><option value="en">English</option></select>
+          <label for="sPrice">Главная клавиша (предмет и награды)</label>
+          <input id="sPrice" placeholder="Ctrl+D">
+          <label for="sScan">Запасная клавиша только для наград</label>
+          <input id="sScan" placeholder="F8">
+          <label for="sMenu">Открыть и закрыть это окно</label>
+          <input id="sMenu" placeholder="Shift+Space">
+          <label for="sPopup">Окно цены держать, с</label>
+          <input id="sPopup" type="number" min="3" max="300">
+          <label for="sOver">Подписи наград держать, с</label>
+          <input id="sOver" type="number" min="3" max="120">
+          <label for="sThr">Не брать награды дешевле, Div</label>
+          <input id="sThr" type="number" min="0" step="any">
+        </div>
+        <label class="chk"><input type="checkbox" id="sGameOnly"> Клавиши только при открытой игре</label>
+        <label class="chk"><input type="checkbox" id="sAuto"> Запускать вместе с Windows</label>
+        <div style="margin-top:12px"><button class="primary" id="save">Сохранить</button> <span id="saved" class="muted"></span></div>
+        <div class="muted" style="font-size:12px;margin-top:8px">Клавиши пишутся так: <span class="kb">Ctrl+D</span>, <span class="kb">Alt+Q</span>, <span class="kb">F8</span>, <span class="kb">Ctrl+Shift+E</span>. Если клавиша занята другой программой, будет сообщение.</div>
+      </div>
+      <div class="card"><h2>Данные трейда</h2><div id="tdInfo" class="muted"></div></div>
+    </section>
+    <section class="tab" id="tab-about">
+      <div class="card"><h2>Версия</h2>
+        <div id="verView" class="muted">Проверяю…</div>
+        <div style="margin-top:10px"><button class="primary" id="verCheck">Проверить обновления</button> <button id="verGet" hidden>Скачать новую версию</button></div>
+      </div>
+      <div class="card"><h2>Клавиши</h2>
+        <p><span class="kb" id="kPriceAbout">Ctrl+D</span> цена предмета под курсором; в окне наград экспедиции или ритуала (курсор не на предмете) цены всех наград.</p>
+        <p><span class="kb" id="kMenu">Shift+Space</span> открыть и закрыть это окно.</p>
+        <p class="muted">Клавиши действуют, пока открыта игра. Это отключается в настройках.</p>
+      </div>
+      <div class="card"><h2>Как это работает</h2>
+        <p><b>Прайс-чекер.</b> По горячей клавише программа один раз нажимает в игре Ctrl+C (копирование текста предмета), читает буфер обмена и оценивает предмет. Валюту, руны и фрагменты оценивает по poe.ninja. Уникальные и обычные вещи ищет в официальном трейде: по названию или по модам предмета. Моды можно включать и выключать в окне цены и искать заново.</p>
+        <p><b>Награды экспедиции и ритуала.</b> Если по клавише под курсором не оказалось предмета, программа один раз снимает экран, узнаёт награды (в экспедиции по названиям, в ритуале по картинкам) и рисует цены поверх игры. Лучшая награда отмечена ★. Снимок делается без звука и не сохраняется: файл нужен только на время распознавания и сразу удаляется.</p>
+        <p><b>Что программа не делает.</b> Не читает память игры, не вмешивается в её процесс, не шлёт игре ничего, кроме одного нажатия Ctrl+C по твоей клавише, и не следит за экраном сама (смотрит только, какое окно активно, чтобы клавиши действовали в игре). Одно нажатие клавиши — одно действие.</p>
+        <p class="muted">Это неофициальный инструмент. Grinding Gear Games его не создавала и не одобряла. Цены трейда ориентировочные: это самые дешёвые предложения сейчас, не гарантия продажи.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/i18n.js"></script><script src="/ui-lang.js"></script><script src="/match.js"></script><script src="/evaluate.js"></script><script src="/price-view.js"></script>
+<script>
+I18n.applyDom(document);
+const T = I18n.t;
+const $ = (s) => document.querySelector(s);
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+let state = null, entries = [], currentId = null;
+
+document.querySelectorAll('nav [data-tab]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+}));
+
+const view = (e) => PriceView.render($('#view'), e, {
+  onSearch: (id, selection) => post('/api/hub/search', { id, selection }),
+  onOpen: (url) => post('/api/hub/open', { url }),
+});
+function renderHist() {
+  $('#hist').innerHTML = entries.map((e) => {
+    const it = e.analysis && e.analysis.item;
+    const r = e.result;
+    const m = (v) => Evaluate.money(v, r.exDiv);
+    const price = e.state === 'busy' ? (e.wait ? T('ждёт лимит') : '…') : e.state === 'error' ? T('ошибка') : e.state === 'cancelled' ? T('отменено') : r ? (r.source === 'ninja' ? m(r.totalDiv) : r.typicalDiv != null ? m(r.typicalDiv) : T('нет цены')) : '';
+    return `<div class="it${e.id === currentId ? ' on' : ''}" data-id="${e.id}"><div class="a">${PriceView.esc(it ? (it.name || it.baseType) : T('не предмет'))}</div><div class="muted" style="font-size:12px">${PriceView.esc(price)} · ${T(e.source === 'hotkey' ? 'клавиша' : 'вручную')}</div></div>`;
+  }).join('') || `<div class="muted">${T('История пуста.')}</div>`;
+  $('#hist').querySelectorAll('.it').forEach((n) => n.addEventListener('click', () => { currentId = Number(n.dataset.id); view(entries.find((e) => e.id === currentId)); renderHist(); }));
+}
+function upsert(e) {
+  const i = entries.findIndex((x) => x.id === e.id);
+  if (i >= 0) entries[i] = e; else entries.unshift(e);
+  if (i < 0 || currentId == null || e.id === currentId) { currentId = e.id; view(e); } // на новый предмет переключаемся, старые обновляются на месте
+  renderHist();
+}
+
+async function loadState() {
+  state = await (await fetch('/api/hub/state')).json();
+  entries = state.history;
+  if (entries.length && currentId == null) { currentId = entries[0].id; view(entries[0]); }
+  renderHist();
+  const s = state.settings, hk = state.hotkeys || {};
+  $('#kPrice').textContent = s.priceHotkey; $('#kPriceAbout').textContent = s.priceHotkey; $('#kMenu').textContent = s.menuHotkey;
+  $('#hkStatus').innerHTML = (hk.price === false ? `<span class="err">${T('Клавиша оценки не зарегистрирована: её занимает другая программа. Смени в настройках.')}</span>` : '') +
+    (hk.scan === false ? ` <span class="err">${T('Клавиша наград экспедиции занята.')}</span>` : '') +
+    (hk.menu === false ? ` <span class="err">${T('Клавиша окна настроек занята, открывай через значок в трее.')}</span>` : '');
+  $('#foot').textContent = T('Лига: {0}', state.league || '—');
+  const sel = $('#sLeague');
+  sel.innerHTML = '<option value="">' + T('По умолчанию ({0})', s.league ? T('текущая лига') : PriceView.esc(state.league)) + '</option>' + (state.leagues || []).map((l) => `<option value="${PriceView.esc(l.id)}"${l.id === s.league ? ' selected' : ''}>${PriceView.esc(l.name || l.id)}${l.trade === false ? ' ' + T('(нет на трейде, только валюта)') : ''}</option>`).join('');
+  $('#sPrice').value = s.priceHotkey; $('#sScan').value = s.scanHotkey; $('#sMenu').value = s.menuHotkey; $('#sPopup').value = s.popupSeconds; $('#sOver').value = s.overlaySeconds; $('#sThr').value = s.thr; $('#sGameOnly').checked = s.gameOnly; $('#sAuto').checked = s.autostart; $('#sLang').value = s.lang;
+  const td = state.tradeData;
+  $('#tdInfo').textContent = td.fetchedAt ? T('Справочники модов и предметов обновлены {0} (обновляются сами каждые 6 часов и при незнакомом предмете).', new Date(td.fetchedAt).toLocaleString(I18n.locale())) + (td.error ? ' ' + T('Последняя попытка обновления: {0}', td.error) : '') : T('Справочники ещё не загружены') + (td.error ? ': ' + td.error : '.');
+}
+
+async function checkStatus() {
+  $('#stView').innerHTML = `<span class="spin"></span> ${T('Проверяю…')}`;
+  let s;
+  try {
+    s = await (await fetch('/api/status')).json();
+  } catch (e) {
+    $('#stView').innerHTML = `<div class="err">${T('Программа не отвечает: перезапусти её ({0}).', PriceView.esc(e.message))}</div>`;
+    return;
+  }
+  $('#stView').innerHTML = PriceView.problemBlock(s.verdict) + '<table><tbody>' + s.rows.map((r) =>
+    `<tr><td>${PriceView.esc(r.name)}</td><td class="${r.ok ? 'ok' : 'err'}">${r.ok ? T('отвечает') : PriceView.esc(r.problem.title.replace(r.name + ': ', ''))}</td><td class="muted">${r.ok ? T('{0} мс', r.ms) : PriceView.esc(r.problem.detail)}</td></tr>`).join('') + '</tbody></table>';
+  $('#stView').querySelectorAll('[data-news]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); post('/api/hub/open', { url: a.dataset.news }); }));
+}
+$('#stCheck').addEventListener('click', checkStatus);
+document.querySelector('nav [data-tab="status"]').addEventListener('click', checkStatus);
+$('#go').addEventListener('click', async () => {
+  const text = $('#paste').value;
+  if (!text.trim()) return;
+  const r = await post('/api/hub/check', { text });
+  if (r.error && !r.analysis) view({ ...r, state: 'error' });
+});
+$('#demo').addEventListener('click', () => {
+  $('#paste').value = `Item Class: Rings\nRarity: Rare\nRune Loop\nPrismatic Ring\n--------\nRequires: Level 45\n--------\nItem Level: 79\n--------\n+8% to all Elemental Resistances (implicit)\n--------\n+143 to Evasion Rating\n+12 to Strength\n8% increased Mana Regeneration Rate\n+15% to Cold Resistance\n`;
+});
+$('#save').addEventListener('click', async () => {
+  const out = await post('/api/hub/settings', { league: $('#sLeague').value, priceHotkey: $('#sPrice').value.trim(), scanHotkey: $('#sScan').value.trim(), menuHotkey: $('#sMenu').value.trim(), popupSeconds: Number($('#sPopup').value), overlaySeconds: Number($('#sOver').value), lang: $('#sLang').value, thr: Number($('#sThr').value) || 0, gameOnly: $('#sGameOnly').checked, autostart: $('#sAuto').checked });
+  const hk = out.hotkeys || {};
+  const saved = out.settings || {};
+  const rejected = [['#sPrice', saved.priceHotkey], ['#sScan', saved.scanHotkey], ['#sMenu', saved.menuHotkey]].filter(([id, v]) => v && $(id).value.trim() !== v).length;
+  $('#saved').innerHTML = rejected ? `<span class="err">${T('Клавиша не распознана, оставлена прежняя. Пиши латиницей без пробелов: Ctrl+D.')}</span>` : (hk.price === false || hk.scan === false || hk.menu === false) ? `<span class="err">${T('Сохранено, но клавиша занята другой программой: {0}', [hk.price === false ? T('оценка') : '', hk.scan === false ? T('награды') : '', hk.menu === false ? T('окно настроек') : ''].filter(Boolean).join(', '))}</span>` : `<span class="ok">${T('Сохранено')}</span>`;
+  loadState();
+});
+
+// в программе (не в браузере) окно без рамки: нужны свой крестик и место для перетаскивания
+if (navigator.userAgent.includes('Electron')) document.body.classList.add('app');
+$('#close').addEventListener('click', () => post('/api/hub/close', {}));
+
+if (new URLSearchParams(location.search).has('test')) {
+  document.querySelectorAll('[data-test]').forEach((b) => { b.hidden = false; });
+  document.querySelectorAll('iframe[data-src]').forEach((f) => { f.src = f.dataset.src; });
+}
+
+// свежая ли версия; при запуске программа уже проверила, кнопка проверяет заново
+async function loadVersion(fresh) {
+  const box = $('#verView');
+  box.innerHTML = `<span class="spin"></span> ${T('Проверяю…')}`;
+  let v;
+  try { v = await (await fetch('/api/hub/version' + (fresh ? '?fresh=1' : ''))).json(); } catch { v = { state: 'error', current: '', error: T('программа не отвечает, перезапусти её') }; }
+  const esc = PriceView.esc, own = esc(v.current);
+  const text = {
+    latest: `<span class="ok">${T('Установлена актуальная версия {0}.', own)}</span>`,
+    old: `<span class="err">${T('Вышла новая версия {0}, а у тебя {1}.', esc(v.latest), own)}</span>`,
+    off: T('Версия {0}. Проверить, свежая ли она, пока нельзя: программу ещё нигде не выкладывают.', own),
+    none: T('Версия {0}. Опубликованных выпусков не найдено.', own),
+    error: `<span class="err">${T('Версия {0}. Проверить не получилось: {1}.', own, esc(v.error))}</span>`,
+  }[v.state] || T('Версия {0}.', own);
+  const when = v.checkedAt && v.state !== 'off' ? `<div class="muted" style="font-size:12px">${T('Проверено в {0}', new Date(v.checkedAt).toLocaleTimeString(I18n.locale()))}</div>` : '';
+  box.innerHTML = text + when;
+  $('#newVer').hidden = v.state !== 'old';
+  $('#verGet').hidden = v.state !== 'old';
+  $('#verGet').onclick = () => post('/api/hub/open', { url: v.url });
+}
+$('#verCheck').addEventListener('click', () => loadVersion(true));
+loadVersion(false);
+// окно открыли заново: лиги и настройки могли измениться, пока оно было скрыто
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadState(); loadVersion(false); } });
+
+const es = new EventSource('/api/hub/events');
+es.onmessage = (m) => { const ev = JSON.parse(m.data); if (ev.type === 'entry') upsert(ev.entry); };
+loadState();
+</script><script src="/icons.js"></script></body></html>

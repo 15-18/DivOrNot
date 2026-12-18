@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 · Цены наград</title>
+<style>
+  :root { --bg:#121418; --panel:#1b1f27; --panel2:#222733; --line:#2c3240; --text:#e7e9ee; --muted:#8b93a5; --accent:#e0a93b; --good:#5ec27d; --bad:#e5645a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,"Segoe UI",sans-serif; }
+  .wrap { max-width:1000px; margin:0 auto; padding:20px 16px 60px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:20px; margin:0; font-weight:650; }
+  h2 { font-size:15px; margin:0 0 10px; font-weight:650; }
+  .muted { color:var(--muted); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .grow { flex:1; min-width:0; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.n, th.n { text-align:right; }
+  tr:last-child td { border-bottom:0; }
+  .scroll { overflow-x:auto; }
+  textarea, select, input { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:7px; padding:6px 10px; }
+  textarea { width:100%; min-height:130px; resize:vertical; font-family:ui-monospace,Consolas,monospace; }
+  input[type=number] { width:90px; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--panel2); color:var(--muted); font-size:12px; }
+  .chip.warn { color:var(--accent); }
+  .best td { color:var(--good); font-weight:650; }
+  .skip td { color:var(--muted); text-decoration:line-through; }
+  .nf td { color:var(--bad); }
+  .up { color:var(--good); } .down { color:var(--bad); }
+  .hint { color:var(--muted); font-size:12px; margin-top:6px; }
+  button { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:7px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  .drop { border:1px dashed var(--line); border-radius:8px; padding:14px; text-align:center; color:var(--muted); }
+  .drop.over { border-color:var(--accent); color:var(--text); }
+  .shot { position:relative; display:inline-block; max-width:100%; line-height:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; --k:1; }
+  .shot img { max-width:100%; height:auto; display:block; }
+  .lbl { position:absolute; transform:translateY(-50%); white-space:nowrap; padding:.15em .55em; border-radius:999px; background:rgba(15,17,22,.9); color:#e7e9ee; border:1px solid #3a4256; font:600 max(10px, calc(var(--k) * 12.5px))/1.1 system-ui,sans-serif; }
+  .lbl.best { background:#1f5a35; border-color:var(--good); color:#fff; }
+  .lbl.skip { opacity:.55; text-decoration:line-through; }
+  .lbl.nf { border-color:var(--bad); color:var(--bad); }
+  .lbl.rt { transform:translate(-50%,-100%); white-space:pre; text-align:center; border-radius:3px; padding:.1em .25em; line-height:1.1; }
+  img.cur, .shot img.cur, .lbl img.cur { display: inline !important; height: 1.15em !important; width: auto !important; max-width: none !important; vertical-align: -0.2em; margin-left: 1px; }
+</style>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PoE2 · Цены наград</h1>
+    <div class="row">
+      <span id="status" class="chip">…</span>
+      <select id="league"></select>
+    </div>
+  </header>
+
+  <div class="panel">
+    <h2>Сравнить варианты</h2>
+    <div class="row" style="align-items:flex-start">
+      <div class="grow" style="min-width:280px">
+        <textarea id="cmp" spellcheck="false" placeholder="По одной награде в строке, например:&#10;1x Perfect Flux&#10;3x Perfect Regal Orb&#10;1x Serle's Triumph"></textarea>
+        <div class="hint">Формат: «количество x название», количество необязательно. Названия на английском, как в игре. Неточные совпадения помечены «≈».</div>
+      </div>
+      <div style="min-width:200px">
+        <label class="muted" for="thr">Не брать дешевле, Div</label><br>
+        <input id="thr" type="number" min="0" step="any" value="0">
+      </div>
+    </div>
+    <div class="scroll" id="cmpResult" style="margin-top:10px"></div>
+  </div>
+
+  <div class="panel" id="shotPanel" hidden>
+    <h2>Тест на скриншоте (без игры)</h2>
+    <div class="row">
+      <button id="shotSample">Пример: экспедиция</button>
+      <button id="ritualSample">Пример: ритуал</button>
+      <label class="muted">или файл: <input type="file" id="shotFile" accept="image/png,image/jpeg,image/webp,image/bmp"></label>
+    </div>
+    <div class="drop" id="drop" style="margin-top:10px">Перетащи скриншот сюда или вставь из буфера (Ctrl+V)</div>
+    <div class="hint" id="shotInfo"></div>
+    <div id="shotView" style="margin-top:10px"></div>
+    <div class="hint">Подходят два окна: список наград экспедиции (Runeshape Combinations) и награды ритуала (Favours), программа сама понимает, какое на картинке.</div>
+    <div class="hint">Так будет выглядеть подсказка в игре: цены рисуются рядом с каждой строкой, лучший вариант отмечен ★. Распознавание делает встроенный OCR Windows на твоём компьютере, картинка никуда не отправляется. Найденные награды подставляются в блок «Сравнить варианты» выше.</div>
+  </div>
+
+  <div class="panel" id="rwPanel">
+    <h2>Все награды экспедиции</h2>
+    <div class="hint" id="rwInfo" style="margin:0 0 6px"></div>
+    <div id="rwChanges"></div>
+    <div class="row" style="margin:10px 0">
+      <input id="rwq" class="grow" placeholder="Поиск по названию…" autocomplete="off">
+      <select id="rwTier"></select>
+      <label class="muted"><input type="checkbox" id="rwPriced"> только с ценой</label>
+    </div>
+    <div class="scroll" id="rwList"></div>
+    <div class="hint">Список берётся с сайта PoE2DB (не от GGG) и сверяется сам: если после патча награду добавят или уберут, это появится здесь. «За награду» = количество × цена за штуку по poe.ninja.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Все цены</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="q" class="grow" placeholder="Поиск по названию…" autocomplete="off">
+      <select id="cat"></select>
+    </div>
+    <div class="scroll" id="list"></div>
+    <div class="hint" id="listNote"></div>
+  </div>
+
+  <div class="hint">Источник: poe.ninja (обновляется примерно раз в час). Цены ориентировочные: для редких предметов проверяйте объём торгов. Сайт не связан с Grinding Gear Games.</div>
+</div>
+
+<script src="/i18n.js"></script><script src="/match.js"></script>
+<script src="/evaluate.js"></script>
+<script src="/ritual.js"></script>
+<script src="/ritual-view.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOW_VOLUME = 5; // условный порог: объём торгов меньше 5 Div считаем малым
+let data = null, index = [], V = null, rewards = null;
+// Проверка на скриншоте нужна только при разработке: в релизе блок скрыт, открывается адресом /rewards.html?test
+const TEST = new URLSearchParams(location.search).has('test');
+if (TEST) $('#shotPanel').hidden = false;
+let league = localStorage.getItem('league') || '';
+let pollTimer = null;
+
+function fmtPrice(v) {
+  if (v == null) return '—';
+  if (v >= 100) return v.toFixed(0);
+  if (v >= 10) return v.toFixed(1);
+  if (v >= 1) return v.toFixed(2);
+  return v.toFixed(3);
+}
+// Цена: всё дешевле 1 Div показываем в Exalted Orb
+function exVal() { return V ? V.ex : 0; }
+function money(v) { return Evaluate.money(v, exVal()); }
+function moneyRange(lo, hi) { return Evaluate.moneyRange(lo, hi, exVal()); }
+function fmtAge(ts) {
+  if (!ts) return '';
+  const m = Math.round((Date.now() - ts) / 60000);
+  return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : `${Math.round(m / 60)} ч назад`;
+}
+
+async function load() {
+  clearTimeout(pollTimer);
+  try {
+    const r = await fetch('/api/prices?league=' + encodeURIComponent(league));
+    data = await r.json();
+    if (data.error) throw new Error(data.error);
+  } catch (e) {
+    $('#status').textContent = 'нет данных: ' + e.message;
+    pollTimer = setTimeout(load, 10000);
+    return;
+  }
+  league = data.league;
+  try { rewards = await (await fetch('/api/rewards')).json(); } catch { /* список наград необязателен для цен */ }
+  V = Evaluate.vocab(data.items, rewards ? rewards.items : []);
+  index = V.index;
+  renderHeader(); renderCats(); renderList(); renderCompare(); renderShot(); renderRewards();
+  // пока идёт первая загрузка, опрашиваем чаще
+  pollTimer = setTimeout(load, data.refreshing || data.missing.length ? 4000 : 60000);
+}
+
+function renderHeader() {
+  $('#league').innerHTML = data.leagues.map((l) => `<option value="${esc(l.id)}" ${l.id === data.league ? 'selected' : ''}>${esc(l.name || l.id)}${l.trade === false ? ' (нет на трейде)' : ''}</option>`).join('');
+  const s = $('#status');
+  if (!data.items.length) s.textContent = 'загружаю цены…';
+  else if (data.refreshing) s.textContent = `обновляю… (есть данные: ${fmtAge(data.updatedAt)})`;
+  else s.textContent = `обновлено ${fmtAge(data.updatedAt)}`;
+  s.className = 'chip' + (data.errors && data.errors.length ? ' warn' : '');
+  s.title = (data.errors || []).join('\n');
+}
+
+function renderCats() {
+  const cur = $('#cat').value;
+  const cats = [...new Set(data.items.map((i) => i.category))];
+  $('#cat').innerHTML = '<option value="">Все категории</option>' + cats.map((c) => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('');
+}
+
+function unitOf(it) { return it.unit === 'divine' ? 'Div' : it.unit; }
+
+function renderList() {
+  const q = Match.norm($('#q').value), cat = $('#cat').value;
+  let rows = data.items.filter((i) => (!cat || i.category === cat) && (!q || Match.norm(i.name).includes(q)));
+  rows.sort((a, b) => (b.value || 0) - (a.value || 0));
+  const total = rows.length;
+  rows = rows.slice(0, 200);
+  $('#list').innerHTML = !rows.length ? '<div class="muted">Ничего не найдено.</div>' :
+    `<table><thead><tr><th>Название</th><th>Категория</th><th class="n">Цена</th><th class="n">Объём, Div</th><th class="n">Тренд</th></tr></thead><tbody>${rows.map((i) => {
+      const low = i.volume != null && i.volume < LOW_VOLUME;
+      const ch = i.change == null ? '—' : `<span class="${i.change >= 0 ? 'up' : 'down'}">${i.change >= 0 ? '+' : ''}${i.change.toFixed(0)}%</span>`;
+      return `<tr><td>${esc(i.name)}${low ? ' <span class="chip warn" title="Мало торгов: цена может быть случайной">мало торгов</span>' : ''}</td><td>${esc(i.category)}</td><td class="n"><b>${i.unit === 'divine' ? esc(money(i.value)) : fmtPrice(i.value) + ' ' + esc(unitOf(i))}</b></td><td class="n">${i.volume == null ? '—' : fmtPrice(i.volume)}</td><td class="n">${ch}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  $('#listNote').textContent = total > 200 ? `Показано 200 из ${total}, уточните поиск.` : '';
+}
+
+function renderCompare() {
+  const lines = $('#cmp').value.split('\n').map(Match.parseLine).filter(Boolean);
+  if (!lines.length) { $('#cmpResult').innerHTML = ''; return; }
+  const thr = Number($('#thr').value) || 0;
+  const rows = lines.map((l) => {
+    const m0 = Match.lookup(index, l.text); // слишком непохожие названия и «название + лишние слова» не принимаем
+    const m = m0 && !m0.item.noPrice ? m0 : null;
+    const unit = m ? m.item.value : null;
+    return { l, m, np: !!(m0 && m0.item.noPrice), npName: m0 && m0.item.name, unit, total: m ? m.item.value * l.qty : null };
+  });
+  const ok = rows.filter((r) => r.m).sort((a, b) => b.total - a.total);
+  const nf = rows.filter((r) => !r.m);
+  const best = ok[0];
+  const html = ok.map((r, i) => {
+    const below = r.total < thr;
+    const cls = below ? 'skip' : r === best ? 'best' : '';
+    const verdict = below ? 'ниже порога' : r === best ? '★ лучший' : '';
+    const low = r.m.item.volume != null && r.m.item.volume < LOW_VOLUME ? ' <span class="chip warn" title="Мало торгов: цена может быть случайной">мало торгов</span>' : '';
+    return `<tr class="${cls}"><td>${esc(r.l.qty)}× ${esc(r.l.text)}</td><td>${r.m.exact ? '' : '≈ '}${esc(r.m.item.name)}${low}</td><td class="n">${r.m.item.unit === 'divine' ? esc(money(r.unit)) : fmtPrice(r.unit)}</td><td class="n"><b>${r.m.item.unit === 'divine' ? esc(money(r.total)) : fmtPrice(r.total) + ' ' + esc(unitOf(r.m.item))}</b></td><td>${verdict}</td></tr>`;
+  }).join('') + nf.map((r) => `<tr class="nf"><td>${esc(r.l.qty)}× ${esc(r.l.text)}</td><td colspan="4">${r.np ? `известная награда экспедиции «${esc(r.npName)}», но цены на poe.ninja нет` : 'не найдено в данных poe.ninja'}</td></tr>`).join('');
+  const allBelow = ok.length && ok.every((r) => r.total < thr);
+  $('#cmpResult').innerHTML = `<table><thead><tr><th>Строка</th><th>Найдено</th><th class="n">Цена за шт.</th><th class="n">Итого</th><th></th></tr></thead><tbody>${html}</tbody></table>` +
+    (allBelow ? `<p class="hint" style="color:var(--accent)">Все варианты ниже порога ${fmtPrice(thr)} Div — можно не брать.</p>` : '');
+}
+
+// ---- тест на скриншоте: распознавание на сервере (/api/scan) и метки поверх картинки ----
+let shot = null; // { url, ocrs, over, ms }: over[i] = { qty?, name? } — ручные правки строки i
+function setInfo(text, bad) { const el = $('#shotInfo'); el.textContent = text; el.style.color = bad ? 'var(--bad)' : ''; }
+
+// Расчёт делает общий модуль Evaluate (тот же код считает подписи оверлея)
+function recognize() {
+  return Evaluate.run(shot.ocrs, shot.vocab || V, { over: shot.over, thr: Number($('#thr').value) || 0 }).rows;
+}
+
+function scaleLabels() {
+  const img = $('#shotImg'), box = $('#shotBox');
+  if (img && box && shot) box.style.setProperty('--k', img.clientWidth / shot.ocrs[0].width);
+}
+
+function renderShot() {
+  if (!shot || !V) return;
+  if (shot.ritual) return renderRitual();
+  const W = shot.ocrs[0].width, H = shot.ocrs[0].height;
+  const rows = recognize();
+  const labels = rows.map((r) => {
+    const left = ((r.ln.x + r.ln.w) / W) * 100 + 1;
+    const top = ((r.ln.y + r.ln.h / 2) / H) * 100;
+    const pos = `left:${left}%;top:${top}%`;
+    if (!r.item) return `<div class="lbl nf" style="${pos}" title="${esc(r.text)} — не опознано">не найдено</div>`;
+    if (!r.priced) return `<div class="lbl nf" style="${pos}" title="${esc(r.item.name)} — такой награды нет в данных poe.ninja (например, умения), цену придётся смотреть на трейде">нет цены на poe.ninja</div>`;
+    const dim = (t) => `<span style="opacity:.7">${t}</span>`;
+    const q = r.qtyUnsure ? dim(' кол-во?') : '';
+    let txt;
+    if (r.levelUnsure && r.hi > r.lo) txt = `${moneyRange(r.lo * r.qty, r.hi * r.qty)} ${dim('(уровень?)')}${q}`;
+    else txt = `${r.exact ? '' : '≈'}${money(r.total)}${r.qty > 1 ? ' ' + dim(`(${r.qty}×${money(r.lo).replace(/ (Div|Ex)$/, '')})`) : ''}${q}`;
+    const tip = esc(r.item.name) + (r.qtyFromList ? ' — количество подставлено из списка наград' : '') + (r.levelUnsure ? ' — цифра уровня не прочиталась, показан диапазон по подходящим уровням' : '');
+    return `<div class="lbl ${r.skip ? 'skip' : r.isBest ? 'best' : ''}" style="${pos}" title="${tip}">${r.isBest ? '★ ' : ''}${txt}</div>`;
+  }).join('');
+  $('#shotView').innerHTML = `<div class="shot" id="shotBox"><img id="shotImg" src="${shot.url}" alt="скриншот">${labels}</div>` + checkTable(rows);
+  $('#shotImg').addEventListener('load', scaleLabels);
+  scaleLabels();
+  const priced = rows.filter((r) => r.priced).length;
+  const unsure = rows.filter((r) => r.qtyUnsure || r.levelUnsure || !r.item || (r.priced && !r.exact)).length;
+  setInfo(`Найдено строк списка: ${rows.length}, с ценой: ${priced}, время распознавания: ${(shot.ms / 1000).toFixed(1)} с.` +
+    (rows.length && !priced ? ' Ни одной из этих наград нет в данных poe.ninja (он не отслеживает умения и некоторые предметы), цену по ним придётся смотреть на трейде.'
+      : unsure ? ` Не уверен в ${unsure}: проверь их в таблице ниже, цена пересчитается сразу. «≈» — название прочитано неточно, «кол-во?» — количество не прочиталось.` : ' Все строки прочитаны уверенно.'));
+}
+
+// Таблица проверки: можно поправить количество и выбрать предмет (уровень), если OCR не уверен
+function checkTable(rows) {
+  const trs = rows.map((r) => {
+    const cand = Match.candidates((shot.vocab || V).index, Match.canon(r.text), 8).map((c) => c.item);
+    const list = [...new Map([...(r.alts || []), ...cand, ...(r.item ? [r.item] : [])].map((x) => [x.name, x])).values()]
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    const needPick = !r.item || r.levelUnsure;
+    const opts = (needPick ? '<option value="">— выбери —</option>' : '') + list.map((x) =>
+      `<option value="${esc(x.name)}"${!needPick && r.item && x.name === r.item.name ? ' selected' : ''}>${esc(x.name)} — ${x.noPrice ? 'нет цены' : money(x.value)}</option>`).join('');
+    const total = r.priced ? (r.levelUnsure && r.hi > r.lo ? moneyRange(r.lo * r.qty, r.hi * r.qty) : `<b>${money(r.total)}</b>`) : '—';
+    return `<tr><td class="muted">${esc(r.text)}</td>
+      <td><input type="number" min="1" step="1" value="${r.qty}" data-i="${r.i}" class="qtyIn" style="width:64px${r.qtyUnsure ? ';border-color:var(--accent)' : ''}"></td>
+      <td><select data-i="${r.i}" class="itemSel"${needPick ? ' style="border-color:var(--accent)"' : ''}>${opts}</select></td>
+      <td class="n">${total}</td></tr>`;
+  }).join('');
+  return `<table style="margin-top:12px"><thead><tr><th>Прочитано</th><th>Кол-во</th><th>Предмет / уровень</th><th class="n">Итого</th></tr></thead><tbody>${trs}</tbody></table>`;
+}
+
+// В поле сравнения подставляем итоговые награды (можно поправить руками)
+function syncCmp() {
+  if (shot && (shot.ritual || shot.vocab)) return; // блок «Сравнить варианты» понимает английские названия
+  const lines = recognize().map((r) => `${r.qty}x ${r.item ? r.item.name : r.text}`);
+  if (!lines.length) return;
+  $('#cmp').value = lines.join('\n');
+  localStorage.setItem('cmp', $('#cmp').value);
+  renderCompare();
+}
+
+// ---- награды ритуала: предметы узнаются по картинкам прямо на этой странице ----
+const dataUrl = (blob) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(blob); });
+
+async function priceRitual(png, scan) {
+  setInfo('Окно ритуала: загружаю картинки предметов и сравниваю (в первый раз это может занять пару минут)…');
+  const { found, missing, grid } = await window.__recognize({ shot: await dataUrl(png), grid: scan.ritual.grid, refs: scan.ritual.refs, waitMs: 180000 });
+  if (!grid || (!scan.ritual.grid && !found.length)) return null; // это не окно ритуала
+  const r = await fetch('/api/ritual-labels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ found, league, thr: Number($('#thr').value) || 0 }) });
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error || 'HTTP ' + r.status);
+  return { ...out, missing, cell: grid.cell };
+}
+
+function renderRitual() {
+  const W = shot.ocrs[0].width, H = shot.ocrs[0].height, d = shot.ritual;
+  const labels = d.labels.map((l) => `<div class="lbl rt ${l.kind}" style="left:${(l.x + l.width / 2) / W * 100}%;top:${(l.y + l.height) / H * 100}%;font-size:max(10px, calc(var(--k) * ${(d.cell * 0.22).toFixed(1)}px))" title="${esc(l.name)}">${esc(l.text)}</div>`).join('');
+  const rows = [...d.labels].sort((a, b) => b.low - a.low).map((l) => `<tr class="${l.kind === 'best' ? 'best' : ''}"><td>${esc(l.name)}${l.unique ? ' <span class="chip">уник</span>' : ''}${l.deferred ? ' <span class="chip">отложен</span>' : ''}</td><td class="n">${esc(l.price)}</td></tr>`).join('');
+  $('#shotView').innerHTML = (d.head ? `<p><b>${esc(d.head)}</b></p>` : '') +
+    `<div class="shot" id="shotBox"><img id="shotImg" src="${shot.url}" alt="скриншот">${labels}</div>` +
+    (rows ? `<table style="margin-top:12px"><thead><tr><th>Узнано</th><th class="n">Цена</th></tr></thead><tbody>${rows}</tbody></table>` : '') +
+    `<div class="hint">Редкие и магические вещи не оцениваются.${d.uniques ? ' У уников средняя цена: ролы по картинке не видны.' : ''}${d.families ? ' Где две цены: обычная, Greater и Perfect выглядят одинаково.' : ''}</div>`;
+  $('#shotImg').addEventListener('load', scaleLabels);
+  scaleLabels();
+  setInfo(`Окно ритуала: узнано предметов ${d.labels.length}, время ${(shot.ms / 1000).toFixed(1)} с.` + (d.missing ? ` Не загрузились картинки: ${d.missing}.` : ''));
+}
+
+// Любой формат картинки приводим к PNG: так надёжнее читают и сервер, и вырезки
+async function toPng(blob) {
+  if (blob.type === 'image/png') return blob;
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height;
+  c.getContext('2d').drawImage(bmp, 0, 0);
+  return new Promise((res) => c.toBlob(res, 'image/png'));
+}
+
+async function analyzeBlob(blob) {
+  if (!V || !data || !data.items.length) { setInfo('Цены ещё загружаются, повтори через несколько секунд.', true); return; }
+  if (!/^image\/(png|jpeg|webp|bmp)$/.test(blob.type)) { setInfo('Поддерживаются PNG, JPEG, WebP и BMP.', true); return; }
+  setInfo('Распознаю текст…');
+  let scan, ritual = null;
+  const started = Date.now();
+  try {
+    const png = await toPng(blob);
+    const r = await fetch('/api/scan?league=' + encodeURIComponent(league), { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
+    scan = await r.json();
+    if (!r.ok) throw new Error(scan.error || 'HTTP ' + r.status);
+    if (scan.ritual) ritual = await priceRitual(png, scan);
+  } catch (e) { setInfo('Ошибка распознавания: ' + e.message, true); return; }
+  if (shot) URL.revokeObjectURL(shot.url);
+  shot = { url: URL.createObjectURL(blob), ocrs: scan.ocrs, over: {}, ms: ritual ? Date.now() - started : scan.ms, ritual, vocab: scan.localized ? Evaluate.vocab(scan.localized.items, scan.localized.rewards) : null };
+  renderShot();
+  syncCmp();
+}
+
+$('#shotView').addEventListener('change', (e) => {
+  const t = e.target, i = Number(t.dataset.i);
+  if (!shot || Number.isNaN(i)) return;
+  const o = (shot.over[i] = shot.over[i] || {});
+  if (t.classList.contains('qtyIn')) o.qty = Math.max(1, Math.round(Number(t.value)) || 1);
+  else if (t.classList.contains('itemSel') && t.value) o.name = t.value;
+  renderShot();
+  syncCmp();
+});
+
+// ---- все награды экспедиции (список обновляется сам) ----
+function renderRewards() {
+  const info = $('#rwInfo');
+  if (!rewards || !rewards.items.length) {
+    info.innerHTML = rewards && rewards.error ? `<span class="chip warn">список не загружен: ${esc(rewards.error)}</span>` : 'Загружаю список наград…';
+    $('#rwChanges').innerHTML = ''; $('#rwList').innerHTML = ''; return;
+  }
+  info.innerHTML = `Наград в списке: <b>${rewards.items.length}</b>, обновлён ${fmtAge(rewards.fetchedAt)}, проверяется сам (раз в 3 часа). Источник: <a href="${esc(rewards.source)}" target="_blank" rel="noreferrer noopener">PoE2DB</a>.` +
+    (rewards.error ? ` <span class="chip warn" title="${esc(rewards.error)}">последняя проверка не удалась, показан прошлый список</span>` : '');
+  const c = rewards.changes && rewards.changes[0];
+  $('#rwChanges').innerHTML = c ? `<div class="hint" style="color:var(--accent)">Изменения при обновлении ${esc(new Date(c.at).toLocaleString('ru-RU'))}: ` +
+    `добавлено ${c.added.length}${c.added.length ? ' (' + esc(c.added.slice(0, 8).map((e) => `${e.name}${e.qty > 1 ? ' x' + e.qty : ''} ${e.tier}`).join('; ')) + (c.added.length > 8 ? '…' : '') + ')' : ''}, ` +
+    `убрано ${c.removed.length}${c.removed.length ? ' (' + esc(c.removed.slice(0, 8).map((e) => `${e.name}${e.qty > 1 ? ' x' + e.qty : ''} ${e.tier}`).join('; ')) + (c.removed.length > 8 ? '…' : '') + ')' : ''}.</div>` : '';
+  const tiers = [...new Set(rewards.items.map((e) => e.tier))].sort((a, b) => (parseInt(b.slice(2)) || 0) - (parseInt(a.slice(2)) || 0));
+  const sel = $('#rwTier'), cur = sel.value;
+  sel.innerHTML = '<option value="">Все зоны</option>' + tiers.map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  const q = Match.norm($('#rwq').value), tier = sel.value, onlyPriced = $('#rwPriced').checked;
+  const rows = rewards.items.map((e) => {
+    const it = V && V.byName.get(e.name);
+    const unit = it && !it.noPrice ? it.value : null;
+    return { e, unit, total: unit == null ? null : unit * e.qty };
+  }).filter((r) => (!tier || r.e.tier === tier) && (!q || Match.norm(r.e.name).includes(q)) && (!onlyPriced || r.total != null))
+    .sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
+  $('#rwList').innerHTML = !rows.length ? '<div class="muted">Ничего не найдено.</div>' :
+    `<table><thead><tr><th>Награда</th><th class="n">Кол-во</th><th>Зоны</th><th class="n">Цена за шт.</th><th class="n">За награду</th></tr></thead><tbody>${rows.map((r) =>
+      `<tr><td>${esc(r.e.name)}</td><td class="n">${r.e.qty}</td><td>${esc(r.e.tier)}</td><td class="n">${r.unit == null ? '<span class="muted">нет цены</span>' : money(r.unit)}</td><td class="n">${r.total == null ? '—' : `<b>${money(r.total)}</b>`}</td></tr>`).join('')}</tbody></table>`;
+}
+
+$('#cmp').value = localStorage.getItem('cmp') || '';
+$('#thr').value = localStorage.getItem('thr') || '0';
+$('#cmp').addEventListener('input', () => { localStorage.setItem('cmp', $('#cmp').value); renderCompare(); });
+$('#thr').addEventListener('input', () => { localStorage.setItem('thr', $('#thr').value); renderCompare(); renderShot(); });
+$('#shotSample').addEventListener('click', async () => analyzeBlob(await (await fetch('/sample.webp')).blob()));
+$('#ritualSample').addEventListener('click', async () => analyzeBlob(await (await fetch('/sample-ritual.png')).blob()));
+$('#shotFile').addEventListener('change', (e) => { if (e.target.files[0]) analyzeBlob(e.target.files[0]); });
+$('#drop').addEventListener('dragover', (e) => { e.preventDefault(); $('#drop').classList.add('over'); });
+$('#drop').addEventListener('dragleave', () => $('#drop').classList.remove('over'));
+$('#drop').addEventListener('drop', (e) => { e.preventDefault(); $('#drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) analyzeBlob(f); });
+document.addEventListener('paste', (e) => {
+  if (!TEST) return;
+  const f = [...(e.clipboardData ? e.clipboardData.files : [])].find((x) => x.type.startsWith('image/'));
+  if (f) { e.preventDefault(); analyzeBlob(f); }
+});
+window.addEventListener('resize', scaleLabels);
+$('#rwq').addEventListener('input', renderRewards);
+$('#rwTier').addEventListener('change', renderRewards);
+$('#rwPriced').addEventListener('change', renderRewards);
+$('#q').addEventListener('input', renderList);
+$('#cat').addEventListener('change', renderList);
+$('#league').addEventListener('change', (e) => { league = e.target.value; localStorage.setItem('league', league); data = null; load(); });
+load();
+</script>
+<script src="/icons.js"></script></body>
+</html>
