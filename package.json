@@ -1,0 +1,51 @@
+{
+  "name": "poe2-hub",
+  "version": "0.0.1",
+  "private": true,
+  "updateRepo": "15-18/DivOrNot",
+  "description": "DivOrNot: прайс-чекер предметов и цены наград экспедиции и ритуала для Path of Exile 2",
+  "main": "main/main.js",
+  "author": "personal",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "dist": "electron-builder --win nsis --publish never",
+    "icon": "electron tools/make-icon.js",
+    "audit": "node tools/audit.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.divornot",
+    "productName": "DivOrNot",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main/**",
+      "src/**",
+      "public/**",
+      "samples/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "DivOrNot-Setup.exe",
+      "installerLanguages": [
+        "en_US",
+        "ru_RU"
+      ],
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "license": "MIT"
+}
