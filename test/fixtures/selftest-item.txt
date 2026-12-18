@@ -1,0 +1,15 @@
+Item Class: Rings
+Rarity: Rare
+Rune Loop
+Prismatic Ring
+--------
+Requires: Level 45
+--------
+Item Level: 79
+--------
++8% to all Elemental Resistances (implicit)
+--------
++143 to Evasion Rating
++12 to Strength
+8% increased Mana Regeneration Rate
++15% to Cold Resistance

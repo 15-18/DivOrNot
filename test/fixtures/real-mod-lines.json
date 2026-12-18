@@ -1,0 +1,52 @@
+{
+ "source": "строки модов настоящих предметов с poe.ninja (подсказки на странице персонажа), формат текста копирования из игры не проверялся",
+ "lines": {
+  "ring": [
+   "+27% to Fire Resistance",
+   "Adds 4 to 10 Physical Damage to Attacks",
+   "+181 to Accuracy Rating",
+   "+70 to maximum Life",
+   "18% increased Rarity of Items found",
+   "+26 to Dexterity",
+   "+15% to Lightning Resistance"
+  ],
+  "trap": [
+   "36% increased Physical Damage",
+   "+1 to Trap Limit",
+   "Adds 28 to 59 Physical Damage",
+   "Adds 6 to 147 Lightning Damage",
+   "Leeches 8.54% of Physical Damage as Mana",
+   "Gain 8 Mana per enemy killed",
+   "+3 to Level of all Attack Skills"
+  ],
+  "boots": [
+   "25% increased Movement Speed",
+   "+112 to maximum Mana",
+   "17.8 Life Regeneration per second"
+  ],
+  "helmet": [
+   "+46 to maximum Energy Shield",
+   "121% increased Energy Shield",
+   "15% reduced Attribute Requirements"
+  ],
+  "body": [
+   "28% increased Armour, Evasion and Energy Shield",
+   "150% increased Evasion and Energy Shield",
+   "49% reduced Duration of Bleeding on You"
+  ],
+  "amulet": [
+   "+6 to all Attributes",
+   "12% increased Spell Damage",
+   "24% increased maximum Energy Shield",
+   "23% increased Critical Damage Bonus",
+   "+2 to Level of all Trap Skills"
+  ],
+  "flasks": [
+   "29% of Recovery applied Instantly",
+   "31% Chance to gain a charge when you kill an enemy",
+   "61% increased Amount Recovered",
+   "31% increased maximum Charges",
+   "Recover 118 Life when Used"
+  ]
+ }
+}
