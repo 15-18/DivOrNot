@@ -42,6 +42,7 @@ exports.run = async function run(ctx) {
       const hw = ctx.hubWindow();
       const wait = () => new Promise((r) => setTimeout(r, 500));
       res.hubHiddenAtStart = !hw.isVisible();
+      res.keyHook = !!(ctx.keyHook() && ctx.keyHook().active); // перехватчик клавиш поставлен
       ctx.toggleHub();
       await wait();
       res.hubOpens = hw.isVisible();
@@ -82,7 +83,8 @@ exports.run = async function run(ctx) {
         res.overlayText = ov ? await ov.webContents.executeJavaScript('document.getElementById("root").innerText') : null;
         step('labels in ' + res.scanMs + ' ms');
         await new Promise((r) => setTimeout(r, 2000)); // значки валют грузятся после подписей
-        if (ov) fs.writeFileSync(path.join(out, 'overlay.png'), (await ov.webContents.capturePage()).toPNG());
+        // подписи на проверочной картинке убирает и уход настоящего курсора: тогда снимать уже нечего
+        if (ov && !ov.isDestroyed()) fs.writeFileSync(path.join(out, 'overlay.png'), (await ov.webContents.capturePage()).toPNG());
       };
       await press();
       // в первый раз картинки уников ещё качаются: дождаться и нажать снова

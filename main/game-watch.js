@@ -17,6 +17,7 @@ class GameWatch {
     this.onChange = onChange;
     this.spawn = spawnImpl;
     this.active = true;
+    this.game = false; // активна именно игра, а не окно программы
     this.proc = null;
     this.buf = '';
   }
@@ -28,7 +29,7 @@ class GameWatch {
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (d) => this.feed(d));
     const proc = this.proc;
-    const gone = () => { if (this.proc === proc) { this.proc = null; this._set(true); } };
+    const gone = () => { if (this.proc === proc) { this.proc = null; this.game = false; this._set(true); } };
     proc.on('exit', gone);
     proc.on('error', gone);
   }
@@ -41,7 +42,8 @@ class GameWatch {
       this.buf = this.buf.slice(i + 1);
       const [pid, name, ...title] = line.split('\t');
       if (name === undefined) continue;
-      this._set(Number(pid) === this.ownPid || isGameWindow(name, title.join('\t')));
+      this.game = isGameWindow(name, title.join('\t'));
+      this._set(Number(pid) === this.ownPid || this.game);
     }
   }
 
@@ -51,7 +53,7 @@ class GameWatch {
     this.onChange(active);
   }
 
-  stop() { if (this.proc) { const p = this.proc; this.proc = null; try { p.kill(); } catch { /* уже закрыт */ } } }
+  stop() { this.game = false; if (this.proc) { const p = this.proc; this.proc = null; try { p.kill(); } catch { /* уже закрыт */ } } }
 }
 
 module.exports = { GameWatch, isGameWindow };
