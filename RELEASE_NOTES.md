@@ -1,7 +1,7 @@
 **New in 0.0.4**
 
 - Beta, off by default: an Expedition explosive route drawn over the open map (Settings). The number of explosives is read from the screen. The placement range is still an estimate and the feature has not been tested inside the game.
-- Every Expedition reward that can be traded now gets a price: skill and support gems and the runes and flux that poe.ninja does not list are priced from the official trade site (median of the cheapest listings; level 20 gems are searched as level 20+). The first time, prices arrive within a few to about fifteen seconds and show as "…" until then; after that they appear at once (refreshed every 3 hours), and they are collected ahead of time from the moment the app starts and while the game is running. A shared price file, rebuilt once a day on GitHub and downloaded by the app, makes them available right away. Price checks of your own items always go first.
+- Every Expedition reward that can be traded now gets a price: skill and support gems and the runes and flux that poe.ninja does not list are priced from the official trade site (median of the cheapest listings; level 20 gems are searched as level 20+). A shared price file, rebuilt once a day on GitHub and downloaded by the app, makes them available right away; a price that is not there yet shows as "…" for a few seconds. Random rewards ("Unique Ring", "Random Currency") get no label. Price checks of your own items always go first.
 - Scrolled reward lists: labels follow the list, and if a more valuable reward you have already seen is above or below the visible part, the top left corner says so.
 - Remnant hints: valuable runes next to every Expedition reward, the number of runes on the remnant and whether it is worth taking (rune priorities follow Fubgun's 1.0 Expedition guide).
 - The "without a key" option now covers the Ritual window too: prices appear when the window opens, are refreshed after you spend tribute and disappear when it closes.
@@ -9,7 +9,7 @@
 - Prices shown by the key also vanish faster after the reward window closes.
 - Reward prices appear much sooner: Expedition lists in under a second, the Ritual window in about a second (the first labels may be refined a moment later).
 - Fixed: right after installation the Ritual window could wait tens of seconds, or show nothing, while item pictures were downloading.
-- Prices have one decimal.
+- Prices have at most one decimal (10, not 10.0); anything under 1 Divine is shown in Exalted Orbs.
 - Fixed: non-English games showed cheap rewards in Div instead of Ex.
 - Fixed: a badly read name could show a price range of unrelated items.
 - Fixed: with automatic prices, old labels could stay after the list changed, after switching to another program, or after the option was turned off.
