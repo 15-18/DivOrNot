@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Маршрут</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", sans-serif; }
+  svg { display: block; width: 100%; height: 100%; }
+  #note { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; text-align: center; padding: 3px 12px; border-radius: 2px;
+    color: #ecdfc2; font: 700 14px "Segoe UI", sans-serif; background: rgba(17, 13, 9, .88); border: 1px solid #8c6f3f; }
+  #note small { display: block; font-weight: 400; font-size: 12px; color: #d4a84f; }
+  #note:empty { display: none; }
+</style></head>
+<body><svg id="map"></svg><div id="note"></div>
+<script src="/i18n.js"></script><script src="/ui-lang.js"></script>
+<script>
+I18n.applyDom(document);
+document.title = I18n.t('Маршрут');
+const T = I18n.t;
+// Окно прозрачное и пропускает мышь. Главный процесс присылает точки кадра и scale: во сколько раз экран больше кадра
+window.__route = (d) => {
+  const s = d.scale || 1;
+  const at = (p) => ({ x: p.x * s, y: p.y * s });
+  const points = d.points.map(at);
+  const chain = [d.start ? at(d.start) : null, ...points].filter(Boolean);
+  let svg = `<polyline points="${chain.map((p) => p.x + ',' + p.y).join(' ')}" fill="none" stroke="#ff5030" stroke-width="2" stroke-dasharray="8 5" opacity="0.85"/>`;
+  for (const p of points) svg += `<ellipse cx="${p.x}" cy="${p.y}" rx="${d.blast * s}" ry="${d.blast * d.tilt * s}" fill="rgba(255,80,40,0.08)" stroke="rgba(255,130,70,0.75)" stroke-width="1"/>`;
+  const r = Math.max(8, 9 * s);
+  points.forEach((p, i) => {
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="#d8321e" stroke="#fff" stroke-width="1.5"/>`
+      + `<text x="${p.x}" y="${p.y}" fill="#fff" font-size="${r * 1.15}" font-weight="700" text-anchor="middle" dominant-baseline="central">${i + 1}</text>`;
+  });
+  document.getElementById('map').innerHTML = svg;
+  const count = d.countRead ? T('Зарядов: {0}', d.count) : T('Зарядов: {0} (счётчик не прочитан)', d.count);
+  const hint = d.placing ? T('Ставь по номерам') : T('Цепочка начинается от персонажа: встань у детонатора');
+  document.getElementById('note').innerHTML = `${T('Маршрут (бета)')} · ${count}<small>${hint}. ${T('Дальность установки пока предположительная')}</small>`;
+};
+</script></body></html>
