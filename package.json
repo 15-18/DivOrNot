@@ -1,6 +1,6 @@
 {
   "name": "poe2-hub",
-  "version": "0.0.1",
+  "version": "0.0.5",
   "private": true,
   "updateRepo": "15-18/DivOrNot",
   "description": "DivOrNot: прайс-чекер предметов и цены наград экспедиции и ритуала для Path of Exile 2",

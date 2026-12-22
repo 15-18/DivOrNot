@@ -39,12 +39,12 @@ test('закончившаяся лига из настроек заменяет
   assert.equal(await checker.league(), 'New');
 });
 
-test('вики перечитывается раз в час; если не ответила, данные помечены старыми', async () => {
+test('PoE2DB перечитывается раз в час; если не ответил, данные помечены старыми', async () => {
   let t = 1000, calls = 0, down = false;
   const fetchImpl = async () => {
     calls++;
     if (down) throw new Error('нет сети');
-    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ cargoquery: [], query: { pages: {} } }) };
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => '<div class="name">DropLevel</div><div class="value">5</div>' };
   };
   const di = new DropInfo({ fetchImpl, spacingMs: 0, now: () => t });
   const item = { name: 'Some Orb', rarity: 'Currency' };
@@ -69,4 +69,22 @@ test('незнакомый предмет перечитывает справо�
   t += HOUR;
   assert.equal(await data.refreshIfOlder(10 * 60 * 1000), true);
   assert.equal(loads, 2);
+});
+
+test('цены не старше получаса отдаются сразу, обновление идёт в фоне', async () => {
+  let t = 0, release = null;
+  const state = { price: 1, down: false };
+  const base = ninjaFetch(state);
+  const slow = async (url) => { if (release === false && !url.endsWith('/leagues')) await new Promise((r) => { release = r; }); return base(url); };
+  const n = new Ninja({ fetchImpl: slow, types: ['Currency'], spacingMs: 0, now: () => t });
+  await n.current('New');
+  state.price = 2; t += 15 * 60 * 1000;
+  release = false; // poe.ninja отвечает медленно
+  const at_once = await n.current('New');
+  assert.equal(at_once.items[0].value, 1);
+  assert.equal(at_once.refreshing, true);
+  while (!release) await new Promise((r) => setImmediate(r));
+  release();
+  await n.refresh('New');
+  assert.equal((await n.current('New')).items[0].value, 2);
 });

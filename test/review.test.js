@@ -183,3 +183,70 @@ test('настройки «только в игре» и автозапуск п
   assert.equal(clean({ gameOnly: false, autostart: true }).gameOnly, false);
   assert.equal(clean({ gameOnly: 'нет' }).gameOnly, true);
 });
+
+test('список прочитан дважды и точно: вырезки не нужны; сбой раннего показа не мешает чтению', async () => {
+  const Match = require('../public/match');
+  const Module = require('module');
+  const ocrPath = require.resolve('../src/ocr'), scanPath = require.resolve('../src/scan');
+  const real = require(ocrPath);
+  const line = (text, y) => ({ text, x: 100, y, w: 200, h: 20 });
+  let lines = [line('1x Chaos Orb', 100), line('2x Divine Orb', 140)], scripts = 0;
+  const fake = new Module(ocrPath);
+  fake.exports = { ...real, ocrFile: async () => ({ width: 800, height: 600, lines }), runScript: async () => { scripts++; return ''; } };
+  fake.loaded = true;
+  const saved = require.cache[ocrPath], savedScan = require.cache[scanPath];
+  require.cache[ocrPath] = fake;
+  delete require.cache[scanPath];
+  try {
+    const { scanFile } = require(scanPath);
+    const vocab = { index: Match.buildIndex([{ name: 'Chaos Orb' }, { name: 'Divine Orb' }]) };
+    let early = 0;
+    const sure = await scanFile('no-file', vocab, '.', { early: () => { early++; } });
+    assert.deepEqual([sure.ocrs.length, scripts, early], [2, 0, 1]); // показ по первому проходу есть, вырезок нет
+    lines = [line('1x Chaos Orb', 100), line('2x Divlne 0rb', 140)]; // одна строка неточная: нужны вырезки
+    const unsure = await scanFile('no-file', vocab, require('os').tmpdir(), { early: () => { early++; throw new Error('окно закрыто'); } });
+    assert.equal(early, 3); // по первому проходу и по двум; сбой в показе чтению не мешает
+    assert.equal(scripts, 2);
+    assert.ok(unsure.ocrs.length >= 2);
+  } finally {
+    require.cache[ocrPath] = saved;
+    require.cache[scanPath] = savedScan;
+  }
+});
+
+test('картинка без сжатия: заголовок BMP и строки сверху вниз', () => {
+  const { toBmp } = require('../src/bmp');
+  const { readSize } = require('../src/scan');
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const bmp = toBmp(Buffer.alloc(3 * 2 * 4, 7), 3, 2);
+  assert.equal(bmp.length, 54 + 24);
+  assert.equal(bmp.readInt32LE(22), -2);
+  const file = path.join(os.tmpdir(), `bmp-${process.pid}.bmp`);
+  fs.writeFileSync(file, bmp);
+  try { assert.deepEqual(readSize(file), { width: 3, height: 2 }); } finally { fs.rmSync(file, { force: true }); }
+});
+
+test('перебор мест окна ритуала даёт то же, если разделить его на части, как делают потоки', () => {
+  const R = require('../public/ritual');
+  const n = R.N, width = n * 12, height = n * 10, data = new Uint8ClampedArray(width * height * 4);
+  const icon = (seed) => {
+    const out = new Uint8ClampedArray(n * n * 4);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (Math.hypot(x - n / 2, y - n / 2) > n * 0.36) continue;
+      out.set([128 + 120 * Math.sin((x * seed) / 3), 128 + 120 * Math.cos((y * seed) / 4), 60 + 30 * seed, 255], (y * n + x) * 4);
+    }
+    return out;
+  };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set([20, 18, 16, 255], (y * width + x) * 4);
+  for (const [col, row, seed] of [[1, 1, 1], [4, 2, 2], [7, 5, 3]]) {
+    const rgba = icon(seed);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (rgba[(y * n + x) * 4 + 3]) data.set(rgba.slice((y * n + x) * 4, (y * n + x) * 4 + 4), ((row * n + y) * width + col * n + x) * 4);
+  }
+  const shot = { width, height, data }, grid = { x: 0, y: 0, cell: n, cols: 12, rows: 10 };
+  const templates = [1, 2, 3].map((seed) => R.template('s' + seed, icon(seed)));
+  const all = R.places(shot, grid, templates);
+  const parts = [0, 1, 2].flatMap((i) => R.judge(shot, grid, templates, all.filter((_, k) => k % 3 === i)));
+  const names = (list) => list.map((f) => [f.col, f.row, f.name]);
+  assert.deepEqual(names(R.settle(grid, parts)), [[1, 1, 's1'], [4, 2, 's2'], [7, 5, 's3']]);
+  assert.deepEqual(names(R.settle(grid, parts)), names(R.recognize(shot, grid, templates)));
+});

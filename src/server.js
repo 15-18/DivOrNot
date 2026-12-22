@@ -16,7 +16,7 @@ const { LANGS } = require('./lang');
 const { readRewards } = require('./reward-scan');
 const { describe, summary, isExternal, makeProbe } = require('./errors');
 
-// Открывать можно только страницы трейда (на любом языке игры) и вики
+// Открывать можно только страницы трейда (на любом языке игры) и PoE2DB
 const TRADE_HOSTS = new Set(Object.values(LANGS).map((l) => l.host));
 function allowedLink(u, repo) {
   let url;
@@ -24,7 +24,7 @@ function allowedLink(u, repo) {
   if (url.protocol !== 'https:' || url.username || url.password) return false;
   if (url.host === 'www.pathofexile.com' && url.pathname === '/news') return true;
   if (repo && url.host === 'github.com' && url.pathname === `/${repo}/releases`) return true; // страница новой версии
-  return (TRADE_HOSTS.has(url.host) && url.pathname.startsWith('/trade2/')) || (url.host === 'www.poe2wiki.net' && url.pathname.startsWith('/wiki/'));
+  return (TRADE_HOSTS.has(url.host) && url.pathname.startsWith('/trade2/')) || (url.host === 'poe2db.tw' && url.pathname.startsWith('/us/'));
 }
 
 const ROOT = path.join(__dirname, '..');
@@ -94,7 +94,7 @@ function createServer({ services, actions = {} }) {
       await data.ready().catch(() => {});
       const url = data.currencyImage && data.currencyImage.get(id);
       if (!url || !url.startsWith(ICON_HOST + '/')) { res.writeHead(404); return res.end('no icon'); }
-      const r = await doFetch(url, { headers: { 'User-Agent': (services.client && services.client.userAgent) || 'DivOrNot' } });
+      const r = await doFetch(url, { headers: { 'User-Agent': (services.client && services.client.userAgent) || 'DivOrNot' }, signal: AbortSignal.timeout(15000) });
       const type = (r.headers.get('content-type') || '');
       if (!r.ok || !type.startsWith('image/')) { res.writeHead(404); return res.end('no icon'); }
       buf = Buffer.from(await r.arrayBuffer());
@@ -117,7 +117,7 @@ function createServer({ services, actions = {} }) {
     let buf = null;
     try { buf = fs.readFileSync(file); } catch { /* ещё не скачана */ }
     if (!buf) {
-      const r = await doFetch(item.icon, { headers: { 'User-Agent': ninja.ua || 'DivOrNot' } });
+      const r = await doFetch(item.icon, { headers: { 'User-Agent': ninja.ua || 'DivOrNot' }, signal: AbortSignal.timeout(15000) }); // зависшая картинка не должна держать оценку
       if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) { res.writeHead(404); return res.end('no icon'); }
       buf = Buffer.from(await r.arrayBuffer());
       if (buf.length > 500 * 1024) { res.writeHead(404); return res.end('too big'); }
@@ -191,7 +191,7 @@ function createServer({ services, actions = {} }) {
             const thr = Number(url.searchParams.get('thr')) || 0;
             const { snap } = await vocabFor(league);
             if (!snap.items.length) return json(res, 503, { error: 'Цены ещё загружаются, повтори через несколько секунд' });
-            const read = await readRewards({ buffer, mime, items: snap.items, rewards: rewards.get().items, tmpDir: path.join(dataDir, 'tmp'), data: services.data, dataFor: services.dataFor });
+            const read = await readRewards({ buffer, mime, items: snap.items, rewards: rewards.get().items, tmpDir: path.join(dataDir, 'tmp'), data: services.data, dataFor: services.dataFor, aliases: rewards.aliases && ((lang) => rewards.aliases(lang)) });
             const { scan, grid } = read;
             // окно ритуала: названий в нём нет, поэтому предметы по картинкам узнаёт сама страница.
             // Если не прочиталось ни одной награды, страница всё равно ищет сетку ритуала (подписи могли быть на другом языке)
@@ -202,7 +202,9 @@ function createServer({ services, actions = {} }) {
               ritual = { grid, refs: cat.keys };
               if (grid) return json(res, 200, { ...scan, league: snap.league, ritual });
             }
-            const ev = Evaluate.run(scan.ocrs, read.vocab, { thr });
+            const trade = services.rewardPrices;
+            if (trade) trade.want(snap.league, Evaluate.run(scan.ocrs, read.vocab, {}).rows.filter((r) => r.item && !r.priced).map((r) => r.item.english || r.item.name));
+            const ev = Evaluate.run(scan.ocrs, read.vocab, { thr, ...(trade ? trade.options(snap.league) : {}) });
             const rows = ev.rows.map((r) => ({ ...Evaluate.labelText(r), i: r.i, x: r.ln.x, y: r.ln.y, w: r.ln.w, h: r.ln.h, name: r.item ? r.item.name : null }));
             return json(res, 200, { ...scan, league: snap.league, lang: read.lang, localized: read.localized, ritual, result: { rows, bestIndex: ev.bestIndex } });
           } finally {
@@ -243,7 +245,7 @@ function createServer({ services, actions = {} }) {
         }
         if (p === '/api/hub/open') {
           const u = String(body.url || '');
-          if (!allowedLink(u, services.updates && services.updates.repo)) return json(res, 400, { error: 'Можно открывать только страницы трейда и вики' });
+          if (!allowedLink(u, services.updates && services.updates.repo)) return json(res, 400, { error: 'Можно открывать только страницы трейда и PoE2DB' });
           if (actions.openExternal) actions.openExternal(u);
           return json(res, 200, { ok: true });
         }

@@ -101,12 +101,14 @@
           <input id="sMenu" placeholder="Shift+Space">
           <label for="sPopup">Окно цены держать, с</label>
           <input id="sPopup" type="number" min="3" max="300">
-          <label for="sOver">Подписи наград держать, с</label>
-          <input id="sOver" type="number" min="3" max="120">
           <label for="sThr">Не брать награды дешевле, Div</label>
           <input id="sThr" type="number" min="0" step="any">
         </div>
         <label class="chk"><input type="checkbox" id="sGameOnly"> Клавиши только при открытой игре</label>
+        <label class="chk"><input type="checkbox" id="sAutoScan"> Показывать цены наград экспедиции и ритуала сразу, без клавиши</label>
+        <div class="muted" style="font-size:12px">Пока активна игра, программа несколько раз в секунду смотрит на экран и, увидев окно наград, подписывает цены, а после закрытия убирает их. Игре ничего не отправляется.</div>
+        <label class="chk"><input type="checkbox" id="sRoute"> Показывать маршрут взрывчатки в экспедиции (бета)</label>
+        <div class="muted" style="font-size:12px">Пока активна игра, программа смотрит на экран, собирает значки открытой карты и, когда персонаж стоит, рисует поверх неё номера зарядов. Игре ничего не отправляется. Дальность установки пока предположительная.</div>
         <label class="chk"><input type="checkbox" id="sAuto"> Запускать вместе с Windows</label>
         <div style="margin-top:12px"><button class="primary" id="save">Сохранить</button> <span id="saved" class="muted"></span></div>
         <div class="muted" style="font-size:12px;margin-top:8px">Клавиши пишутся так: <span class="kb">Ctrl+D</span>, <span class="kb">Alt+Q</span>, <span class="kb">F8</span>, <span class="kb">Ctrl+Shift+E</span>. Если клавиша занята другой программой, будет сообщение.</div>
@@ -121,12 +123,12 @@
       <div class="card"><h2>Клавиши</h2>
         <p><span class="kb" id="kPriceAbout">Ctrl+D</span> цена предмета под курсором; в окне наград экспедиции или ритуала (курсор не на предмете) цены всех наград.</p>
         <p><span class="kb" id="kMenu">Shift+Space</span> открыть и закрыть это окно.</p>
-        <p class="muted">Клавиши действуют, пока открыта игра. Это отключается в настройках.</p>
+        <p class="muted">Клавиши действуют, пока открыта игра. Это отключается в настройках. Подписи наград держатся, пока открыто окно, и убираются той же клавишей.</p>
       </div>
       <div class="card"><h2>Как это работает</h2>
         <p><b>Прайс-чекер.</b> По горячей клавише программа один раз нажимает в игре Ctrl+C (копирование текста предмета), читает буфер обмена и оценивает предмет. Валюту, руны и фрагменты оценивает по poe.ninja. Уникальные и обычные вещи ищет в официальном трейде: по названию или по модам предмета. Моды можно включать и выключать в окне цены и искать заново.</p>
         <p><b>Награды экспедиции и ритуала.</b> Если по клавише под курсором не оказалось предмета, программа один раз снимает экран, узнаёт награды (в экспедиции по названиям, в ритуале по картинкам) и рисует цены поверх игры. Лучшая награда отмечена ★. Снимок делается без звука и не сохраняется: файл нужен только на время распознавания и сразу удаляется.</p>
-        <p><b>Что программа не делает.</b> Не читает память игры, не вмешивается в её процесс, не шлёт игре ничего, кроме одного нажатия Ctrl+C по твоей клавише, и не следит за экраном сама (смотрит только, какое окно активно, чтобы клавиши действовали в игре). Одно нажатие клавиши — одно действие.</p>
+        <p><b>Что программа не делает.</b> Не читает память игры и не вмешивается в её процесс. За экраном следит только при включённом автопоказе наград или маршруте экспедиции и пока на экране подписи наград, чтобы убрать их вместе с окном; в остальное время смотрит лишь, какое окно активно, чтобы клавиши действовали в игре. Игре она шлёт только одно нажатие Ctrl+C по твоей клавише. Чтобы персонаж не бежал за буквой из клавиши оценки, программа забирает это нажатие раньше игры: для этого Windows показывает ей все нажатия, но реагирует она только на свои сочетания, ничего не записывает и никуда не передаёт. Одно нажатие клавиши — одно действие.</p>
         <p class="muted">Это неофициальный инструмент. Grinding Gear Games его не создавала и не одобряла. Цены трейда ориентировочные: это самые дешёвые предложения сейчас, не гарантия продажи.</p>
       </div>
     </section>
@@ -179,7 +181,7 @@ async function loadState() {
   $('#foot').textContent = T('Лига: {0}', state.league || '—');
   const sel = $('#sLeague');
   sel.innerHTML = '<option value="">' + T('По умолчанию ({0})', s.league ? T('текущая лига') : PriceView.esc(state.league)) + '</option>' + (state.leagues || []).map((l) => `<option value="${PriceView.esc(l.id)}"${l.id === s.league ? ' selected' : ''}>${PriceView.esc(l.name || l.id)}${l.trade === false ? ' ' + T('(нет на трейде, только валюта)') : ''}</option>`).join('');
-  $('#sPrice').value = s.priceHotkey; $('#sScan').value = s.scanHotkey; $('#sMenu').value = s.menuHotkey; $('#sPopup').value = s.popupSeconds; $('#sOver').value = s.overlaySeconds; $('#sThr').value = s.thr; $('#sGameOnly').checked = s.gameOnly; $('#sAuto').checked = s.autostart; $('#sLang').value = s.lang;
+  $('#sPrice').value = s.priceHotkey; $('#sScan').value = s.scanHotkey; $('#sMenu').value = s.menuHotkey; $('#sPopup').value = s.popupSeconds; $('#sThr').value = s.thr; $('#sGameOnly').checked = s.gameOnly; $('#sAutoScan').checked = s.autoScan; $('#sRoute').checked = s.expeditionRoute; $('#sAuto').checked = s.autostart; $('#sLang').value = s.lang;
   const td = state.tradeData;
   $('#tdInfo').textContent = td.fetchedAt ? T('Справочники модов и предметов обновлены {0} (обновляются сами каждые 6 часов и при незнакомом предмете).', new Date(td.fetchedAt).toLocaleString(I18n.locale())) + (td.error ? ' ' + T('Последняя попытка обновления: {0}', td.error) : '') : T('Справочники ещё не загружены') + (td.error ? ': ' + td.error : '.');
 }
@@ -209,7 +211,7 @@ $('#demo').addEventListener('click', () => {
   $('#paste').value = `Item Class: Rings\nRarity: Rare\nRune Loop\nPrismatic Ring\n--------\nRequires: Level 45\n--------\nItem Level: 79\n--------\n+8% to all Elemental Resistances (implicit)\n--------\n+143 to Evasion Rating\n+12 to Strength\n8% increased Mana Regeneration Rate\n+15% to Cold Resistance\n`;
 });
 $('#save').addEventListener('click', async () => {
-  const out = await post('/api/hub/settings', { league: $('#sLeague').value, priceHotkey: $('#sPrice').value.trim(), scanHotkey: $('#sScan').value.trim(), menuHotkey: $('#sMenu').value.trim(), popupSeconds: Number($('#sPopup').value), overlaySeconds: Number($('#sOver').value), lang: $('#sLang').value, thr: Number($('#sThr').value) || 0, gameOnly: $('#sGameOnly').checked, autostart: $('#sAuto').checked });
+  const out = await post('/api/hub/settings', { league: $('#sLeague').value, priceHotkey: $('#sPrice').value.trim(), scanHotkey: $('#sScan').value.trim(), menuHotkey: $('#sMenu').value.trim(), popupSeconds: Number($('#sPopup').value), lang: $('#sLang').value, thr: Number($('#sThr').value) || 0, gameOnly: $('#sGameOnly').checked, autoScan: $('#sAutoScan').checked, expeditionRoute: $('#sRoute').checked, autostart: $('#sAuto').checked });
   const hk = out.hotkeys || {};
   const saved = out.settings || {};
   const rejected = [['#sPrice', saved.priceHotkey], ['#sScan', saved.scanHotkey], ['#sMenu', saved.menuHotkey]].filter(([id, v]) => v && $(id).value.trim() !== v).length;
