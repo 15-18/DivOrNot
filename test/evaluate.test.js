@@ -85,6 +85,13 @@ test('canon: префиксы игры приводятся к названию 
   assert.equal(Match.canon('Skill: Repulsion'), 'Repulsion');
 });
 
+test('canon: обрывок значка руны перед словом не мешает', () => {
+  assert.equal(Match.canon('"I Skill Level 20: Conductive Runes'), 'Conductive Runes (Level 20)');
+  assert.equal(Match.canon('01 Skill Level 20: Conductive Runes'), 'Conductive Runes (Level 20)');
+  assert.equal(Match.canon('| Support: Concussive Runes'), 'Concussive Runes');
+  assert.equal(Match.canon('Verisium Pile'), 'Verisium Pile');
+});
+
 test('строка не из списка не превращается в чужую награду', () => {
   const res = Evaluate.run([ocr(line('1x Rune of Liberation', 100), line('Daily Subs 25', 140))], v);
   assert.ok(res.rows.every((r) => !r.item || r.item.name !== 'Regal Orb'));
