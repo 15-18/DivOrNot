@@ -76,7 +76,7 @@ test('labelText: количество больше 1 показывает рас
   const res = Evaluate.run([ocr(line('3x Regal Orb', 100))], v);
   const label = Evaluate.labelText(res.rows[0]);
   assert.equal(label.kind, 'best');
-  assert.match(label.text, /^★ 3\.00 Ex \(3×1\.00\)$/);
+  assert.match(label.text, /^★ 3\.0 Ex \(3×1\.0\)$/);
 });
 
 test('canon: префиксы игры приводятся к названию из списка', () => {
@@ -92,8 +92,41 @@ test('строка не из списка не превращается в чу�
 
 test('дешевле 1 Div показываем в Exalted, от 1 Div и выше — в Div', () => {
   assert.equal(Evaluate.money(0.047, 0.004), '11.8 Ex');
-  assert.equal(Evaluate.money(1.5, 0.004), '1.50 Div');
-  assert.equal(Evaluate.money(0.047, 0), '0.047 Div'); // цены Exalted нет — остаёмся в Div
+  assert.equal(Evaluate.money(1.5, 0.004), '1.5 Div');
+  assert.equal(Evaluate.money(0.047, 0), '<0.1 Div'); // цены Exalted нет — остаёмся в Div
   assert.equal(v.ex, 0.004);
-  assert.equal(Evaluate.moneyRange(0.024, 0.040, 0.004), '6.00–10.0 Ex');
+  assert.equal(Evaluate.moneyRange(0.024, 0.040, 0.004), '6.0–10.0 Ex');
+});
+
+test('на другом языке игры дешёвое тоже показывается в Exalted', () => {
+  const v = Evaluate.vocab([{ name: 'Сфера возвышения', english: 'Exalted Orb', value: 0.004 }], []);
+  assert.equal(v.ex, 0.004);
+});
+
+test('реликвия: руны строк, их число и совет по порядку взятия', () => {
+  const rewards = [
+    { name: 'Chaos Orb', qty: 3, runes: ['Adaptive', 'Oath', 'Death', 'Rebirth', 'Tempest'] },
+    { name: 'Orb of Alchemy', qty: 1, runes: ['Adaptive', 'Rebirth', 'Prismatic'] },
+    { name: 'Orb of Alchemy', qty: 3, runes: ['Adaptive', 'Moon', 'Tidal', 'Electrocuting'] },
+  ];
+  const v = Evaluate.vocab([{ name: 'Chaos Orb', value: 0.1 }, { name: 'Orb of Alchemy', value: 0.01 }], rewards);
+  const rows = [{ item: v.byName.get('Chaos Orb'), runes: v.runes.get('Chaos Orb').get(3) }, { item: v.byName.get('Orb of Alchemy'), runes: v.runes.get('Orb of Alchemy').get(1) }];
+  const r = Evaluate.remnant(rows);
+  assert.equal(r.slots, 5);
+  assert.deepEqual(r.good, ['Oath', 'Death', 'Rebirth']);
+  assert.equal(r.advice, 'take');
+  assert.equal(r.best.item.name, 'Chaos Orb');
+  assert.equal(Evaluate.runeNames(rows[1].runes), 'перерождения');
+  assert.equal(Evaluate.remnant([{ runes: ['Fire', 'Cold'] }, { runes: ['Fire'] }]).advice, 'reroll');
+  assert.equal(Evaluate.remnant([{ runes: ['Fire', 'Opulent'] }, { runes: ['Fire'] }]).advice, 'opulent');
+  assert.equal(Evaluate.remnant([{ runes: Array(8).fill('Fire') }, { runes: ['Fire'] }]).advice, 'late');
+  assert.equal(Evaluate.remnant([{ runes: null }]), null);
+});
+
+test('заголовок реликвии подставляет числа и названия', () => {
+  const lines = Evaluate.remnantText([{ runes: ['Fire', 'Death', 'Oath'], item: { name: 'Chaos Orb' } }, { runes: ['Fire'], item: { name: 'Orb of Alchemy' } }]);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /3/);
+  assert.match(lines[1], /Chaos Orb/);
+  assert.ok(!lines.join('').includes('{'));
 });

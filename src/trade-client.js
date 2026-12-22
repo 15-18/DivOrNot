@@ -56,6 +56,16 @@ class TradeClient {
     return Math.max(0, this.blockedUntil - this.now());
   }
 
+  // Есть ли запас по лимитам для фонового запроса (поиск и лоты): проверка предмета не должна из-за него ждать.
+  // urgent: цена нужна прямо сейчас (награда на экране): в коротком окне берём всё, что разрешено, в длинных оставляем
+  // запас на проверки. Иначе занимаем только треть лимита
+  spare(urgent = false) {
+    const t = this.now();
+    if (t < this.blockedUntil) return false;
+    return ['search', 'fetch'].every((kind) => this.rules[kind].every((r) =>
+      this.times[kind].filter((x) => x > t - r.period * 1000).length < Math.max(1, urgent ? r.max - this.margin - (r.period > 10 ? 3 : 0) : Math.floor(r.max / 3))));
+  }
+
   // Ожидание до срока. ctl (проверка предмета): сообщает окну, сколько ждать, и прекращает ждать, если проверка устарела
   async _wait(ms, reason, ctl) {
     const until = this.now() + ms;
@@ -105,12 +115,18 @@ class TradeClient {
     const state = res.headers.get('x-rate-limit-ip-state');
     if (state && rules) {
       const t = this.now();
-      state.split(',').map((p) => p.split(':').map(Number)).forEach(([used, period], i) => {
-        const r = rules[i];
-        if (!r || !Number.isFinite(used)) return;
-        const ours = this.times[kind].filter((x) => x > t - period * 1000).length;
-        for (let k = ours; k < used; k++) this.times[kind].push(t);
-      });
+      let shorter = 0; // период предыдущего, более короткого окна
+      state.split(',').map((p) => p.split(':').map(Number)).map(([used, period]) => ({ used, period }))
+        .filter((w) => Number.isFinite(w.used) && Number.isFinite(w.period)).sort((a, b) => a.period - b.period)
+        .forEach(({ used, period }) => {
+          const ours = this.times[kind].filter((x) => x > t - period * 1000).length;
+          // чего не хватает только в длинном окне, записываем раньше начала короткого: иначе заняли бы и его,
+          // и проверка предмета ждала бы впустую
+          const at = shorter ? t - shorter * 1000 - 1 : t;
+          for (let k = ours; k < used; k++) this.times[kind].push(at);
+          shorter = period;
+        });
+      this.times[kind].sort((a, b) => a - b);
     }
   }
 
@@ -139,6 +155,7 @@ class TradeClient {
         if (res.status === 429) {
           const ra = Number(res.headers.get('retry-after')) || 10;
           this.blockedUntil = this.now() + ra * 1000;
+          if (this.onLimit) this.onLimit({ kind, retryAfter: ra, rules: res.headers.get('x-rate-limit-ip'), state: res.headers.get('x-rate-limit-ip-state') });
           // короткая пауза: ждём и пробуем ещё раз; проверка предмета дожидается и длинной, показывая отсчёт
           if (attempt === 0 && ra <= (ctl ? MAX_WAIT_S : BACKGROUND_WAIT_S)) continue;
           throw new TradeError(T('Трейд просит подождать {0} с (лимит запросов)', ra), 429, ra);
