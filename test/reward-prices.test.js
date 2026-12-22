@@ -87,7 +87,7 @@ test('пока цена узнаётся, в подписи «…», потом 
   assert.strictEqual(Evaluate.labelText(waiting.rows[1]).text, '…');
   const done = Evaluate.run(ocrs, v, { price: (i) => (i.name === 'Repulsion (Level 20)' ? 0.07 : null) });
   assert.ok(done.rows[1].isBest);
-  assert.strictEqual(Evaluate.labelText(done.rows[1]).text, '★ 7.0 Ex');
+  assert.strictEqual(Evaluate.labelText(done.rows[1]).text, '★ 7 Ex');
 });
 
 test('русские подписи камней и названия наград по рецепту из рун', () => {
@@ -180,4 +180,20 @@ test('общий файл цен: берётся новее своего, мус
   assert.strictEqual(prices.queue.length, 0);
   prices.want('L', ['Skyfall']);
   await until(() => queries.length === 1);
+});
+
+test('у случайной награды нет подписи, даже если строка не опознана', () => {
+  const v = Evaluate.vocab([{ name: 'Exalted Orb', value: 0.01 }], [{ name: 'Unique Ring', qty: 1, tier: '' }, { name: 'Verisium Pile', qty: 1, tier: '' }]);
+  const line = (text, i) => ({ text, x: 80, y: 100 + 40 * i, w: 300, h: 20 });
+  const rows = Evaluate.run([{ width: 800, height: 600, lines: ['1x Exalted Orb', '1x Unique Ring', '1x Verisium Pile', '1x Уникальный меч', '1x Очень редкий уникальный предмет', '1x Random Currency', '1x Uniqueness'].map(line) }], v).rows;
+  assert.deepStrictEqual(rows.map((r) => Evaluate.labelText(r).kind), ['best', 'rnd', 'np', 'rnd', 'rnd', 'rnd', 'nf']);
+  assert.strictEqual(Evaluate.labelText(rows[1]).text, '');
+});
+
+test('случайная награда узнаётся и с количеством, прочитанным как угодно', () => {
+  const kind = (text) => Evaluate.labelText({ text, item: null, priced: false }).kind;
+  const yes = ['1x Unique Ring', '1х Уникальный меч', 'lx Уникальный меч', '1хУникальный жезл', '| Уникальные перчатки', '2х Случайная валюта', '1х Очень редкий уникальный предмет', 'x1 Unique Sword', '1 x Unique Sword', ') 1x Rare Unique Item'];
+  assert.deepStrictEqual(yes.filter((s) => kind(s) !== 'rnd'), []);
+  const no = ['1x Uniqueness', '1x Exalted Orb', 'Поддержка: Уникальность', 'Skill: Unique Fury', 'Умение: Случайная искра', '1x Orb of Chance'];
+  assert.deepStrictEqual(no.filter((s) => kind(s) === 'rnd'), []);
 });

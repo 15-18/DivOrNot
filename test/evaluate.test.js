@@ -76,7 +76,7 @@ test('labelText: количество больше 1 показывает рас
   const res = Evaluate.run([ocr(line('3x Regal Orb', 100))], v);
   const label = Evaluate.labelText(res.rows[0]);
   assert.equal(label.kind, 'best');
-  assert.match(label.text, /^★ 3\.0 Ex \(3×1\.0\)$/);
+  assert.match(label.text, /^★ 3 Ex \(3×1\)$/);
 });
 
 test('canon: префиксы игры приводятся к названию из списка', () => {
@@ -95,7 +95,7 @@ test('дешевле 1 Div показываем в Exalted, от 1 Div и выш
   assert.equal(Evaluate.money(1.5, 0.004), '1.5 Div');
   assert.equal(Evaluate.money(0.047, 0), '<0.1 Div'); // цены Exalted нет — остаёмся в Div
   assert.equal(v.ex, 0.004);
-  assert.equal(Evaluate.moneyRange(0.024, 0.040, 0.004), '6.0–10.0 Ex');
+  assert.equal(Evaluate.moneyRange(0.024, 0.040, 0.004), '6–10 Ex');
 });
 
 test('на другом языке игры дешёвое тоже показывается в Exalted', () => {
@@ -129,4 +129,9 @@ test('заголовок реликвии подставляет числа и �
   assert.match(lines[0], /3/);
   assert.match(lines[1], /Chaos Orb/);
   assert.ok(!lines.join('').includes('{'));
+});
+
+test('цены: один знак после точки и без «0.00005»', () => {
+  assert.deepEqual([10, 10.04, 10.5, 2.96, 0, 0.047, 0.00005, 100.4].map(Evaluate.fmt), ['10', '10', '10.5', '3', '0', '<0.1', '<0.1', '100']);
+  assert.equal(Evaluate.money(0.00005, 0.0033), '<0.1 Ex');
 });

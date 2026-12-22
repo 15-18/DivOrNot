@@ -9,9 +9,6 @@ const Evaluate = require('../public/evaluate');
 const USUAL = new Set(['Ritual', 'Currency', 'Fragments']);
 const FEW = 20; // при таком числе предложений цена уника неточная
 
-// «50.0 Ex» → «50 Ex»: подпись должна помещаться в ячейку
-const short = (s) => s.replace(/(\.\d*?)0+(?=$| |–)/g, '$1').replace(/\.(?=$| |–)/g, '');
-
 const iconKey = (url) => 'u-' + crypto.createHash('sha1').update(url).digest('hex').slice(0, 16);
 
 // Сколько клеток занимает предмет: записано в адресе картинки (web.poecdn.com/gen/image/<base64>/…)
@@ -66,9 +63,9 @@ function ritualLabels(found, refs, { exDiv = 0, thr = 0 } = {}) {
     const names = [...new Set(items.map((i) => i.name))];
     const name = unique ? names.join(' / ') : names.sort((a, b) => a.length - b.length)[0];
     const range = high > low;
-    const price = short(range ? Evaluate.moneyRange(low, high, exDiv) : Evaluate.money(high, exDiv));
+    const price = range ? Evaluate.moneyRange(low, high, exDiv) : Evaluate.money(high, exDiv);
     // вилка в две строки, иначе подписи соседних ячеек налезают друг на друга
-    let text = range ? `${short(Evaluate.money(low, exDiv))}\n${T('до {0}', short(Evaluate.money(high, exDiv)))}` : price;
+    let text = range ? `${Evaluate.money(low, exDiv)}\n${T('до {0}', Evaluate.money(high, exDiv))}` : price;
     if (unique) {
       const few = items.some((i) => i.listings != null && i.listings < FEW);
       // название уника подписывается, когда предмет широкий: так видно, что он узнан правильно

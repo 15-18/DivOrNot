@@ -128,13 +128,7 @@ if (TEST) $('#shotPanel').hidden = false;
 let league = localStorage.getItem('league') || '';
 let pollTimer = null;
 
-function fmtPrice(v) {
-  if (v == null) return '—';
-  if (v >= 100) return v.toFixed(0);
-  if (v >= 10) return v.toFixed(1);
-  if (v >= 1) return v.toFixed(2);
-  return v.toFixed(3);
-}
+const fmtPrice = (v) => Evaluate.fmt(v); // как везде: один знак после точки, без «0.00005»
 // Цена: всё дешевле 1 Div показываем в Exalted Orb
 function exVal() { return V ? V.ex : 0; }
 function money(v) { return Evaluate.money(v, exVal()); }
@@ -220,7 +214,7 @@ function renderCompare() {
   }).join('') + nf.map((r) => `<tr class="nf"><td>${esc(r.l.qty)}× ${esc(r.l.text)}</td><td colspan="4">${r.np ? `известная награда экспедиции «${esc(r.npName)}», но цены на poe.ninja нет` : 'не найдено в данных poe.ninja'}</td></tr>`).join('');
   const allBelow = ok.length && ok.every((r) => r.total < thr);
   $('#cmpResult').innerHTML = `<table><thead><tr><th>Строка</th><th>Найдено</th><th class="n">Цена за шт.</th><th class="n">Итого</th><th></th></tr></thead><tbody>${html}</tbody></table>` +
-    (allBelow ? `<p class="hint" style="color:var(--accent)">Все варианты ниже порога ${fmtPrice(thr)} Div — можно не брать.</p>` : '');
+    (allBelow ? `<p class="hint" style="color:var(--accent)">Все варианты ниже порога ${money(thr)} — можно не брать.</p>` : '');
 }
 
 // ---- тест на скриншоте: распознавание на сервере (/api/scan) и метки поверх картинки ----
@@ -246,6 +240,7 @@ function renderShot() {
     const left = ((r.ln.x + r.ln.w) / W) * 100 + 1;
     const top = ((r.ln.y + r.ln.h / 2) / H) * 100;
     const pos = `left:${left}%;top:${top}%`;
+    if (Evaluate.isRandom(r)) return '';
     if (!r.item) return `<div class="lbl nf" style="${pos}" title="${esc(r.text)} — не опознано">не найдено</div>`;
     if (!r.priced) return `<div class="lbl nf" style="${pos}" title="${esc(r.item.name)} — такой награды нет в данных poe.ninja (например, умения), цену придётся смотреть на трейде">нет цены на poe.ninja</div>`;
     const dim = (t) => `<span style="opacity:.7">${t}</span>`;

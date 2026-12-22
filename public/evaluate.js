@@ -7,8 +7,8 @@
   function fmt(v) {
     if (v == null || !Number.isFinite(v)) return '—';
     if (v >= 100) return v.toFixed(0);
-    const s = v.toFixed(1); // один знак после точки: в игре длинные числа читать некогда
-    return v > 0 && s === '0.0' ? '<0.1' : s;
+    const s = String(Number(v.toFixed(1))); // один знак после точки, «10.0» пишем как «10»: в игре читать некогда
+    return v > 0 && s === '0' ? '<0.1' : s;
   }
 
   // Цена в Div; всё дешевле 1 Div показываем в Exalted Orb (ex — цена одного Exalted в Div), так числа читаются проще
@@ -141,12 +141,18 @@
     return I18n ? I18n.t(s, ...args) : s.replace(/\{(\d)\}/g, (m, n) => args[n] ?? m);
   };
 
-  // Короткая подпись для метки (оверлей). kind: best | skip | normal | np (нет цены) | nf (не опознано)
+  // «Unique Ring», «Уникальное кольцо», «Random Currency»: что выпадет, неизвестно, и цену там не пишем. Строку, которую
+  // не удалось опознать (в русском клиенте названия есть не у всех таких наград), узнаём по первому слову
+  // Перед названием бывает мусор от рамки и количество, причём распознавание путает «x» с русской «х», а «1» с «l»
+  const RANDOM_RE = /^[^a-zа-яё]*(?:(?:[\dli|]{1,2}\s*[xх×]|[xх×]\s*\d{1,2})[^a-zа-яё]*)?(?:(?:(?:very\s+)?rare\s+)?unique\s|random\s|(?:(?:очень\s+)?редк\S*\s+)?(?:уникальн|случайн))/i;
+  const isRandom = (r) => !r.priced && RANDOM_RE.test((r.item ? r.item.english || r.item.name : r.text) || '');
+
+  // Короткая подпись для метки (оверлей). kind: best | skip | normal | np (нет цены) | nf (не опознано) | rnd (случайная награда, без подписи)
   function labelText(r) {
+    if (isRandom(r)) return { text: '', kind: 'rnd' };
     if (!r.item) return SKILL_RE.test(r.text || '') ? { text: T('нет цены'), kind: 'np' } : { text: T('не найдено'), kind: 'nf' };
-    // «Unique Ring», «Random Currency»: что выпадет, неизвестно, и одной цены у этого нет
     if (r.pending) return { text: '…', kind: 'np' };
-    if (!r.priced) return { text: T(/^(unique |random |rare unique|very rare unique)/i.test(r.item.english || r.item.name) ? 'случайный предмет' : 'нет цены'), kind: 'np' };
+    if (!r.priced) return { text: T('нет цены'), kind: 'np' };
     const q = r.qtyUnsure ? T(' кол-во?') : '';
     let text;
     if (r.levelUnsure && r.hi > r.lo) text = `${moneyRange(r.lo * r.qty, r.hi * r.qty, r.ex)} ${T('(уровень?)')}${q}`;
@@ -154,5 +160,5 @@
     return { text: (r.isBest ? '★ ' : '') + text, kind: r.isBest ? 'best' : r.skip ? 'skip' : 'normal' };
   }
 
-  return { fmt, money, moneyRange, vocab, run, labelText, remnant, remnantText, runeNames };
+  return { fmt, money, moneyRange, vocab, run, isRandom, labelText, remnant, remnantText, runeNames };
 });

@@ -7,6 +7,7 @@
   .p.best { background: linear-gradient(180deg, #33582a, #17290f); border-color: #ecd49a; color: #fff; box-shadow: inset 0 0 0 1px #080604, 0 0 10px rgba(236, 212, 154, .65); }
   .p.skip { color: #8f8573; }
   .p.np { border-color: #d4a84f; color: #d4a84f; }
+  .p.rnd .rn { margin: 0; padding: 0; border: 0; } /* у случайной награды остаются только руны */
   .p.nf { border-color: #e0584a; color: #e0584a; }
   #head, #status { white-space: pre-line; max-width: 640px;  position: absolute; left: 20px; top: 20px; font-family: 'Palatino Linotype', Georgia, serif; font-weight: 700; padding: 3px 12px; border-radius: 2px; color: #fff;
     background: linear-gradient(180deg, #231c13, #110d09); border: 1px solid #d4a84f; box-shadow: inset 0 0 0 1px #080604, 0 0 12px rgba(236, 212, 154, .5); }
@@ -47,6 +48,7 @@ window.__show = (d) => {
   else if (waiting && d.rows.length) html += `<div id="head">${T('Уточняю цены…')}${about}</div>`;
   else if (d.rows.length) html += `<div id="head">${T('Нет награды с известной ценой выше порога')}${about}</div>`;
   for (const r of d.rows) {
+    if (!r.text && !r.runes) continue;
     const x = (r.x + r.w) / sf + 10, y = (r.y + r.h / 2) / sf;
     const runes = r.runes ? `<span class="rn">${esc(r.runes)}</span>` : '';
     html += `<div class="p ${r.kind}" style="left:${x}px;top:${y}px;font-size:${px}px">${esc(r.text)}${runes}</div>`;
