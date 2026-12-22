@@ -26,8 +26,8 @@ const median = (sorted) => { const m = Math.floor(sorted.length / 2); return sor
 
 class RewardPrices {
   // trade: TradeClient; data: TradeData; rate(currencyId, league) → Promise<Div за единицу | null>
-  constructor({ trade, data, rate, dataDir = null, now = Date.now, waitMs = WAIT_MS, gapMs = GAP_MS, backgroundTtlMs = BACKGROUND_TTL_MS }) {
-    Object.assign(this, { trade, data, rate, now, waitMs, gapMs, backgroundTtlMs });
+  constructor({ trade, data, rate, dataDir = null, now = Date.now, waitMs = WAIT_MS, gapMs = GAP_MS, backgroundTtlMs = BACKGROUND_TTL_MS, quietMs = QUIET_MS }) {
+    Object.assign(this, { trade, data, rate, now, waitMs, gapMs, backgroundTtlMs, quietMs });
     this.askedAt = -Infinity;
     this.quietUntil = 0;
     this.file = dataDir ? path.join(dataDir, 'reward-prices.json') : null;
@@ -169,10 +169,14 @@ class RewardPrices {
   async _step() {
     if (this.busy || !this.queue.length) return;
     // лимиты заняты проверками предметов или сайт просил подождать: не встаём в очередь перед ними
-    const job = this.queue[0];
-    const early = this.askedAt + this.gapMs[job.urgent ? 'urgent' : 'background'] - this.now();
+    // сначала награды на экране, у которых цены ещё нет; обновление старой цены не должно держать их за собой,
+    // и ему спешить некуда: прежняя цена уже показана
+    const fresh = this.queue.find((q) => q.urgent && !this._entry(q.league, q.name));
+    const job = fresh || this.queue[0];
+    const urgent = !!fresh;
+    const early = this.askedAt + this.gapMs[urgent ? 'urgent' : 'background'] - this.now();
     if (early > 0) return this._schedule(early);
-    if (this.now() < this.pauseUntil || (!job.urgent && this.now() < this.quietUntil) || !this.trade.spare(job.urgent)) return this._schedule(this.waitMs);
+    if (this.now() < this.pauseUntil || (!urgent && this.now() < this.quietUntil) || !this.trade.spare(urgent)) return this._schedule(this.waitMs);
     this.busy = true;
     this.askedAt = this.now();
     try {
@@ -187,7 +191,7 @@ class RewardPrices {
       job.tries = (job.tries || 0) + 1;
       if (job.tries < 3) this.queue.push(job);
       this.pauseUntil = this.now() + Math.max(ERROR_WAIT_MS, (e.retryAfter || 0) * 1000);
-      if (e.status === 429) this.quietUntil = this.pauseUntil + QUIET_MS;
+      if (e.status === 429) this.quietUntil = this.pauseUntil + this.quietMs;
     } finally {
       this.busy = false;
       this._schedule(this.queue.length ? 50 : 0);

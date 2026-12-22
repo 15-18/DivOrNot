@@ -10,8 +10,10 @@ const { Ninja } = require('../src/ninja');
 const { TradeClient } = require('../src/trade-client');
 const { TradeData } = require('../src/trade-data');
 const { RewardPrices } = require('../src/reward-prices');
+const { money } = require('../public/evaluate');
 
-const DEADLINE_MS = 75 * 60 * 1000;
+const DEADLINE_MS = 80 * 60 * 1000;
+const GAP_MS = 45 * 1000; // не чаще: сайт отказывает и тогда, когда видимые лимиты не превышены
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
@@ -34,18 +36,22 @@ async function main() {
 
   const value = new Map(snap.items.filter((i) => i.value != null).map((i) => [i.name, i.value]));
   const rate = async (id) => (id === 'divine' ? 1 : value.get(data.currencyName.get(id)) ?? null);
-  const prices = new RewardPrices({ trade: client, data, rate, backgroundTtlMs: 0 });
+  client.onLimit = (l) => console.log(`отказ по лимиту: ${l.kind}, ждать ${l.retryAfter} с, ${l.policy}, лимиты ${l.rules}, израсходовано ${l.state}`);
+  // после отказа просто ждём, сколько сказано, и ещё минуту: здесь нет проверок предметов, которым надо уступать
+  const prices = new RewardPrices({ trade: client, data, rate, backgroundTtlMs: 0, gapMs: { urgent: GAP_MS, background: GAP_MS }, quietMs: 60 * 1000 });
   prices.seed({ leagues: previous });
   const before = { ...(prices.cache[snap.league] || {}) };
 
   let names = list.map((e) => e.name).filter((n) => !value.has(n) && prices.canPrice(n));
+  // сначала то, чего нет или что спрашивали давнее всего: если запуск не успеет всё, остаток пойдёт первым в следующий
+  names.sort((a, b) => ((before[a] && before[a].at) || 0) - ((before[b] && before[b].at) || 0));
   if (flag === '--limit') names = names.slice(0, Number(count) || 1);
   let done = 0, changed = 0;
   prices.onUpdate((name) => {
     const now = prices.cache[snap.league][name];
     done++;
     if (!before[name] || before[name].value !== now.value) changed++;
-    console.log(`${name}: ${now.value == null ? 'нет в продаже' : now.value.toFixed(4) + ' Div'} (${now.total})`);
+    console.log(`${name}: ${now.value == null ? 'нет в продаже' : money(now.value, value.get('Exalted Orb'))} (лотов: ${now.total})`);
   });
   prices.want(snap.league, names, { first: false });
   const total = prices.queue.length;

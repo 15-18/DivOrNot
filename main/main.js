@@ -94,7 +94,7 @@ function createServices() {
   const client = new TradeClient({ userAgent });
   const data = new TradeData({ client, dataDir });
   // отказ сайта по лимиту: в журнал, чтобы потом было видно, какой лимит сработал
-  client.onLimit = (l) => fs.appendFile(path.join(dataDir, TIMINGS), `${new Date().toISOString().replace('T', ' ').slice(0, 19)} trade limit: ${l.kind}, wait ${l.retryAfter} s, rules ${l.rules}, state ${l.state}\n`, () => {});
+  client.onLimit = (l) => fs.appendFile(path.join(dataDir, TIMINGS), `${new Date().toISOString().replace('T', ' ').slice(0, 19)} trade limit: ${l.kind}, wait ${l.retryAfter} s, ${l.policy}, rules ${l.rules}, state ${l.state}\n`, () => {});
   const localized = new Map(); // язык → справочники этого языка, загружаются при первом предмете на нём
   const dataFor = (lang) => {
     if (!localized.has(lang)) localized.set(lang, new TradeData({ client, dataDir, lang }));
@@ -366,25 +366,11 @@ function scrolledAway(ev) {
 
 const rewardNames = (lang) => services.rewards.aliases(lang); // названия наград на языке игры
 
-// Узнать в трейде цены наград, которых нет на poe.ninja: сначала те, что на экране, потом остальные из списка наград
-function wantPrices(read, snap, league) {
+// Узнать в трейде цены наград на экране, которых нет на poe.ninja. Заранее весь список не собирается: это делает
+// общий файл цен, а лишние запросы отнимали бы лимит у проверок предметов
+function wantPrices(read, league) {
   const onScreen = Evaluate.run(read.scan.ocrs, read.vocab, {}).rows.filter((r) => r.item && !r.priced).map((r) => r.item.english || r.item.name);
   services.rewardPrices.want(league, onScreen);
-  wantAllPrices(snap);
-}
-
-// Все награды из списка, которых нет на poe.ninja: в конец очереди, камни 20 уровня вперёд
-function wantAllPrices(snap) {
-  const known = new Set(snap.items.filter((i) => i.value != null).map((i) => i.name));
-  const names = services.rewards.get().items.map((e) => e.name).filter((n) => !known.has(n));
-  services.rewardPrices.want(snap.league, names.sort((a, b) => /\(Level 20\)$/.test(b) - /\(Level 20\)$/.test(a)), { first: false });
-}
-
-// После запуска и пока идёт игра, цены наград узнаются заранее и понемногу: к открытию списка они обычно уже есть
-async function prefetchPrices(atStart = false) {
-  if (!atStart && (!gameWatch || !gameWatch.game)) return;
-  const snap = await services.ninja.current(settings.get().league);
-  if (snap.items.length) wantAllPrices(snap);
 }
 
 // Снимок в том виде, в каком его читает распознавание: место списка вырезано заранее, картинка целиком делается,
@@ -401,7 +387,7 @@ function pictures(img) {
 // подписи наград поверх игры по прочитанному списку → строки подписей. pending: чтение ещё уточняется
 async function showRows(read, snap, thr, sf, pending = false) {
   const league = snap.league; // в настройках лига может быть пустой («по умолчанию»), трейду нужно название
-  wantPrices(read, snap, league);
+  wantPrices(read, league);
   lastShown = { read, thr, sf, league, pending };
   return drawList(lastShown);
 }
@@ -970,10 +956,7 @@ app.whenReady().then(async () => {
   prepareOverlay();
   buildTray();
   applyHotkeys();
-  gameWatch = new GameWatch({ onChange: () => { applyHotkeys(); prefetchPrices().catch((e) => console.error('reward prices:', e.message)); } });
-  setInterval(() => prefetchPrices().catch((e) => console.error('reward prices:', e.message)), 60 * 1000).unref();
-  // и сразу после запуска, не дожидаясь игры: тогда к первой экспедиции собрано больше
-  setTimeout(() => prefetchPrices(true).catch((e) => console.error('reward prices:', e.message)), 8000).unref();
+  gameWatch = new GameWatch({ onChange: () => applyHotkeys() });
   applyGameWatch();
   autoScan = new AutoScan({
     capture: smallShot,

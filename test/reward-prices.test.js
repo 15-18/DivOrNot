@@ -67,7 +67,7 @@ test('награда на экране идёт вперёд очереди; б�
   assert.strictEqual(queries[0].query.type, 'Repulsion');
 });
 
-test('фоновые запросы занимают не больше половины лимита, срочные оставляют один проверке предмета', () => {
+test('фоновые запросы занимают треть лимита, срочные оставляют запас проверкам', () => {
   let now = 1000000;
   const client = new TradeClient({ now: () => now });
   const use = (n) => { client.times.search = Array(n).fill(now); };
@@ -188,6 +188,44 @@ test('у случайной награды нет подписи, даже ес�
   const rows = Evaluate.run([{ width: 800, height: 600, lines: ['1x Exalted Orb', '1x Unique Ring', '1x Verisium Pile', '1x Уникальный меч', '1x Очень редкий уникальный предмет', '1x Random Currency', '1x Uniqueness'].map(line) }], v).rows;
   assert.deepStrictEqual(rows.map((r) => Evaluate.labelText(r).kind), ['best', 'rnd', 'np', 'rnd', 'rnd', 'rnd', 'nf']);
   assert.strictEqual(Evaluate.labelText(rows[1]).text, '');
+});
+
+test('поиски и лоты вместе держатся ниже скрытого лимита сайта', () => {
+  const now = 1000000;
+  const client = new TradeClient({ now: () => now });
+  const use = (searches, fetches) => { client.times.search = Array(searches).fill(now - 100000); client.times.fetch = Array(fetches).fill(now - 100000); };
+  use(4, 4); assert.ok(client.spare(false)); assert.ok(client.spare(true));
+  use(5, 4); assert.ok(!client.spare(false)); assert.ok(client.spare(true));
+  use(8, 13); assert.ok(!client.spare(true));
+});
+
+test('обновление уже показанной цены идёт по фоновому запасу', async (t) => {
+  const asked = [];
+  let now = 1000000;
+  const { prices } = setup({ spare: (urgent) => { asked.push(urgent); return true; } });
+  prices.now = () => now;
+  t.after(() => prices.stop());
+  prices.want('L', ['Skyfall']);
+  await until(() => prices.get('L', 'Skyfall') != null);
+  now += 4 * 60 * 60 * 1000;
+  prices.want('L', ['Skyfall']);
+  await until(() => asked.length === 2);
+  assert.deepStrictEqual(asked, [true, false]);
+});
+
+test('обновление старой цены не держит награду, у которой цены ещё нет', async (t) => {
+  const asked = [];
+  let now = 1000000;
+  const { prices } = setup({ spare: (urgent) => urgent });
+  const search = prices.trade.search;
+  prices.trade.search = (league, q, ...rest) => { asked.push(q.query.type); return search(league, q, ...rest); };
+  prices.now = () => now;
+  t.after(() => prices.stop());
+  prices.cache = { L: { Skyfall: { value: 0.5, total: 3, at: now } } };
+  now += 4 * 60 * 60 * 1000;
+  prices.want('L', ['Skyfall', 'Repulsion']);
+  await until(() => prices.get('L', 'Repulsion') != null);
+  assert.deepStrictEqual(asked, ['Repulsion']);
 });
 
 test('случайная награда узнаётся и с количеством, прочитанным как угодно', () => {

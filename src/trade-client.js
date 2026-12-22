@@ -30,6 +30,10 @@ function parseRules(header) {
   return rules.length ? rules : null;
 }
 
+// Кроме лимитов из заголовков сайт отказывает на 10 минут примерно после 30 поисков и лотов вместе за несколько минут
+// (так было и на GitHub, и на домашнем компьютере). Фоновые запросы держатся заметно ниже
+const BOTH = { periodMs: 300 * 1000, urgent: 22, background: 10 };
+
 // Дольше этого проверка предмета не ждёт, а показывает ошибку; фоновые запросы не ждут паузу дольше BACKGROUND_WAIT_S
 const MAX_WAIT_S = 900;
 const BACKGROUND_WAIT_S = 15;
@@ -62,6 +66,8 @@ class TradeClient {
   spare(urgent = false) {
     const t = this.now();
     if (t < this.blockedUntil) return false;
+    const both = ['search', 'fetch'].reduce((n, kind) => n + this.times[kind].filter((x) => x > t - BOTH.periodMs).length, 0);
+    if (both + 2 > (urgent ? BOTH.urgent : BOTH.background)) return false; // узнать цену это поиск и лоты
     return ['search', 'fetch'].every((kind) => this.rules[kind].every((r) =>
       this.times[kind].filter((x) => x > t - r.period * 1000).length < Math.max(1, urgent ? r.max - this.margin - (r.period > 10 ? 3 : 0) : Math.floor(r.max / 3))));
   }
@@ -155,7 +161,10 @@ class TradeClient {
         if (res.status === 429) {
           const ra = Number(res.headers.get('retry-after')) || 10;
           this.blockedUntil = this.now() + ra * 1000;
-          if (this.onLimit) this.onLimit({ kind, retryAfter: ra, rules: res.headers.get('x-rate-limit-ip'), state: res.headers.get('x-rate-limit-ip-state') });
+          if (this.onLimit) {
+            const h = (name) => res.headers.get(name);
+            this.onLimit({ kind, retryAfter: ra, policy: h('x-rate-limit-policy'), rules: h('x-rate-limit-ip'), state: h('x-rate-limit-ip-state') });
+          }
           // короткая пауза: ждём и пробуем ещё раз; проверка предмета дожидается и длинной, показывая отсчёт
           if (attempt === 0 && ra <= (ctl ? MAX_WAIT_S : BACKGROUND_WAIT_S)) continue;
           throw new TradeError(T('Трейд просит подождать {0} с (лимит запросов)', ra), 429, ra);
