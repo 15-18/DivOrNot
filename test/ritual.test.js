@@ -16,6 +16,32 @@ test('сетка по подписям окна: координаты с нас�
   assert.equal(R.findGrid([{ text: 'DEFER ITEM', x: 0, y: 0, w: 1, h: 1 }]), null);
 });
 
+test('уверенное совпадение с большим отрывом не отбрасывается из-за неровного фона вокруг', () => {
+  const templates = [R.template('a', icon(1)), R.template('b', icon(2)), R.template('c', icon(3))];
+  const rgba = icon(2), n = R.N;
+  const shot = screen([[2, 2, rgba]]);
+  // уголок рамки (правый верхний: левый занят числом стопки), как у уников в окне: фон вокруг рисунка перестаёт быть ровным
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) shot.data.set([200, 100, 40, 255], (((2 * n) + y) * shot.width + 3 * n - 1 - x) * 4);
+  const found = R.recognize(shot, { x: 0, y: 0, cell: n, cols: 12, rows: 10 }, templates);
+  assert.deepEqual(found.map((f) => [f.col, f.row, f.name]), [[2, 2, 'b']]);
+  assert.ok(found[0].rough > 10, `фон ровный: ${found[0].rough}`);
+});
+
+test('картинке редкого в дарах предмета мало отдалённого сходства', () => {
+  const shot = screen([[2, 2, icon(2)]]);
+  // портим часть рисунка: сходство остаётся средним
+  const n = R.N;
+  for (let y = Math.round(n * 0.65); y < n; y++) for (let x = 0; x < n; x++) {
+    const d = ((2 * n + y) * shot.width + 2 * n + x) * 4;
+    if (shot.data[d + 2] !== 50) shot.data.set([shot.data[d + 1], shot.data[d + 2], shot.data[d], 255], d);
+  }
+  const grid = { x: 0, y: 0, cell: n, cols: 12, rows: 10 };
+  const usual = R.recognize(shot, grid, [R.template('b', icon(2))]);
+  assert.equal(usual.length, 1, 'проверка рассчитана на среднее сходство');
+  assert.ok(usual[0].score < 0.75, `сходство ${usual[0].score}`);
+  assert.deepEqual(R.recognize(shot, grid, [{ ...R.template('b', icon(2)), strict: true }]), []);
+});
+
 // Картинки для проверки: круг с узором своего цвета на прозрачном фоне
 function icon(seed) {
   const n = R.N, out = new Uint8ClampedArray(n * n * 4);
@@ -57,15 +83,16 @@ test('подписи: семейство с общей картинкой даё
   const item = (slug, name, value, icon2, category = 'Currency') => ({ slug, name, value, icon: icon2, category });
   const refs = ritualRefs([
     item('aug', 'Orb of Augmentation', 0.001, 'u/aug'), item('paug', 'Perfect Orb of Augmentation', 0.2, 'u/aug'),
-    item('omen', 'Omen of Light', 0.05, 'u/omen', 'Ritual'), item('rune', 'Some Rune', 9, 'u/rune', 'Runes'), item('noicon', 'X', 1, undefined),
+    item('omen', 'Omen of Light', 0.05, 'u/omen', 'Ritual'), item('idol', 'Some Idol', 0.02, 'u/idol', 'Idols'), item('noicon', 'X', 1, undefined), item('noprice', 'Y', null, 'u/noprice'),
   ]);
-  assert.deepEqual(refs.map((r) => r.key), ['aug', 'omen']);
+  assert.deepEqual(refs.map((r) => r.key), ['aug', 'omen', 'idol']); // идолы тоже бывают в дарах; без картинки и цены нечего подписывать
+  assert.deepEqual(refs.map((r) => !!r.strict), [false, false, true]);
   const at = { x: 0, y: 0, size: 40 };
   const out = ritualLabels([{ key: 'aug', ...at }, { key: 'omen', deferred: true, ...at }], refs, { exDiv: 0.004, thr: 0 });
-  assert.equal(out.labels[0].text, '0.25 Ex\nдо 50 Ex');
-  assert.equal(out.labels[0].price, '0.25–50 Ex');
+  assert.equal(out.labels[0].text, '0.3 Ex\nдо 50 Ex');
+  assert.equal(out.labels[0].price, '0.3–50 Ex');
   assert.equal(out.labels[0].name, 'Orb of Augmentation');
-  assert.equal(out.labels[1].kind, 'best'); // у семейства гарантированы только 0.25 Ex
+  assert.equal(out.labels[1].kind, 'best'); // у семейства гарантированы только 0.3 Ex
   assert.match(out.head, /Omen of Light — 12\.5 Ex \(отложен\)/);
   assert.equal(out.families, true);
   assert.equal(ritualLabels([{ key: 'omen', ...at }], refs, { thr: 1 }).labels[0].kind, 'skip');
@@ -153,4 +180,16 @@ test('сетка окна находится по самой картинке, �
   for (let row = 0; row < 10; row++) for (let col = 0; col < 12; col++) fill(x0 + col * c + 1, y0 + row * c + 1, c - 2, c - 2, 55);
   const g = R.detectGrid(shot);
   assert.ok(g && Math.abs(g.cell - c) <= 0.25 && Math.abs(g.x - x0) <= 2 && Math.abs(g.y - y0) <= 2, JSON.stringify(g));
+});
+
+test('слабый узор игрового поля не принимается за сетку ритуала', () => {
+  const width = 900, height = 700, x0 = 140, y0 = 90, c = 45;
+  const shot = { width, height, data: new Uint8Array(width * height * 4) };
+  const fill = (x, y, w, h, v) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) shot.data.set([v, v, v, 255], (j * width + i) * 4); };
+  fill(0, 0, width, height, 30);
+  // от решётки прорисовано по 40% каждой линии: раньше этого хватало, и на обычном экране «находилось» окно ритуала
+  for (let col = 0; col <= 12; col++) fill(x0 + col * c, y0, 2, 180, 90);
+  for (let row = 0; row <= 10; row++) fill(x0, y0 + row * c, 216, 2, 90);
+  assert.notEqual(R.detectGrid(shot, { minFill: 0.7 }), null);
+  assert.equal(R.detectGrid(shot), null);
 });

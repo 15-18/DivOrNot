@@ -4,7 +4,9 @@ const { t: T } = require('../public/i18n');
 const crypto = require('crypto');
 const Evaluate = require('../public/evaluate');
 
-const CATEGORIES = new Set(['Ritual', 'Currency', 'Fragments']); // омены и саги, сферы, проходки и ключи
+// Омены, сферы, ключи и уники бывают в дарах постоянно. Остальные разделы редко, поэтому для них нужно сходство выше:
+// иначе на сотнях лишних картинок находится что-то похожее на кусок чужого предмета
+const USUAL = new Set(['Ritual', 'Currency', 'Fragments']);
 const FEW = 20; // при таком числе предложений цена уника неточная
 
 // «50.0 Ex» → «50 Ex»: подпись должна помещаться в ячейку
@@ -34,15 +36,18 @@ function uniqueRefs(rows) {
   return [...byIcon].map(([icon, r]) => ({ key: iconKey(icon), icon, ...footprint(icon), unique: true, items: [{ name: r.name, value: r.div, listings: r.listings }] }));
 }
 
+// В дарах бывает не только «своё» (омены, сферы, ключи), но и идолы и прочее, поэтому сравниваются предметы всех разделов.
 // По одной записи на картинку: у обычной, Greater и Perfect сферы картинка общая
 function ritualRefs(items, uniques = []) {
   const byIcon = new Map();
   for (const i of items || []) {
-    if (!CATEGORIES.has(i.category) || !i.icon || i.value == null) continue;
-    if (!byIcon.has(i.icon)) byIcon.set(i.icon, { key: i.slug, icon: i.icon, w: 1, h: 1, items: [] });
+    if (!i.icon || i.value == null) continue;
+    if (!byIcon.has(i.icon)) byIcon.set(i.icon, { key: i.slug, icon: i.icon, w: 1, h: 1, items: [], ...(USUAL.has(i.category) ? {} : { strict: true }) });
     byIcon.get(i.icon).items.push(i);
   }
-  return [...byIcon.values(), ...uniqueRefs(uniques)];
+  const own = [...byIcon.values()];
+  // в таком порядке картинки и готовятся: редкие в дарах в конце
+  return [...own.filter((r) => !r.strict), ...uniqueRefs(uniques), ...own.filter((r) => r.strict)];
 }
 
 // found: [{ key, alts, x, y, size, width, height, deferred }] из окна распознавания; thr в Div. Возвращает { labels, head, … }
@@ -82,13 +87,13 @@ function ritualLabels(found, refs, { exDiv = 0, thr = 0 } = {}) {
   };
 }
 
-// Свежие цены и всё, что может лежать в окне ритуала: омены, сферы, ключи и уники
+// Свежие цены и всё, что может лежать в окне ритуала: все предметы с ценами и уники
 async function ritualCatalog(ninja, league) {
   const snap = await ninja.current(league);
   const { rows } = await ninja.uniqueCatalog(snap.league);
   const refs = ritualRefs(snap.items, rows);
   const ex = snap.items.find((i) => i.name === 'Exalted Orb' && i.value > 0);
-  return { snap, refs, keys: refs.map((r) => ({ key: r.key, w: r.w, h: r.h })), exDiv: ex ? ex.value : 0 };
+  return { snap, refs, keys: refs.map((r) => ({ key: r.key, w: r.w, h: r.h, ...(r.strict ? { strict: true } : {}), ...(r.unique ? { unique: true } : {}) })), exDiv: ex ? ex.value : 0 };
 }
 
-module.exports = { ritualCatalog, ritualRefs, uniqueRefs, ritualLabels, footprint, iconKey, CATEGORIES };
+module.exports = { ritualCatalog, ritualRefs, uniqueRefs, ritualLabels, footprint, iconKey };

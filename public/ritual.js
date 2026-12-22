@@ -30,7 +30,10 @@
 
   // Поиск сетки по самой картинке, без подписей окна (они переведены на язык игры): ищется решётка 12×10
   // из длинных тонких границ клеток. Возвращает то же, что findGrid, или null.
-  function detectGrid(shot, { min = 28, max = 140, threshold = 4, minFill = 0.7 } = {}) {
+  // minFill: у настоящих окон решётка набирает 1.4–1.6 (по двум снимкам), случайный узор игрового поля около 0.7
+  // near: где сетка была в прошлый раз на снимке того же размера: ищем только рядом, это в десятки раз быстрее
+  function detectGrid(shot, { min = 28, max = 140, threshold = 4, minFill = 1, near = null } = {}) {
+    if (near) { min = near.cell - 0.5; max = near.cell + 0.5; }
     const { width: W, height: H, data } = shot;
     const gray = new Float32Array(W * H);
     for (let k = 0; k < W * H; k++) gray[k] = (data[k * 4] + data[k * 4 + 1] + data[k * 4 + 2]) / 3;
@@ -60,7 +63,8 @@
     const columns = lineStrength(H, W, (x, y) => gray[y * W + x]);
     const cands = [];
     for (let p = min; p <= max; p += 0.25) {
-      for (let off = 1; off + COLS * p < W - 1; off++) {
+      const from = near ? Math.max(1, Math.round(near.x) - 3) : 1, to = near ? Math.round(near.x) + 3 : W;
+      for (let off = from; off <= to && off + COLS * p < W - 1; off++) {
         const s = comb(columns, p, off, COLS);
         if (s >= p * COLS * 0.03) cands.push([s, p, off]);
       }
@@ -75,7 +79,8 @@
     for (const [sx, p, x] of top) {
       const x0 = Math.round(x), x1 = Math.min(W, Math.round(x + COLS * p));
       const rows = lineStrength(x1 - x0, H, (y, i) => gray[y * W + x0 + i]);
-      for (let y = 1; y + ROWS * p < H - 1; y++) {
+      const from = near ? Math.max(1, Math.round(near.y) - 3) : 1, to = near ? Math.round(near.y) + 3 : H;
+      for (let y = from; y <= to && y + ROWS * p < H - 1; y++) {
         const sy = comb(rows, p, y, ROWS);
         const fill = sy / (COLS * p) + sx / (ROWS * p); // какая доля решётки действительно прорисована
         if (!best || fill > best.fill) best = { x, y, cell: p, cols: COLS, rows: ROWS, fill };
@@ -83,6 +88,27 @@
     }
     return best && best.fill >= minFill ? best : null;
   }
+
+  // Примета окна ритуала, не зависящая от языка: по обоим нижним углам горят свечи. Ни у тайника, ни у инвентаря, ни у
+  // списка наград их нет, а сетка клеток есть у всех. Пламя: ярко-оранжевые точки (порядок цветов BGRA или RGBA неважен
+  // для зелёного, а красный и синий берутся как больший и меньший из крайних)
+  function isFlame(data, k) {
+    const red = Math.max(data[k], data[k + 2]), blue = Math.min(data[k], data[k + 2]), green = data[k + 1];
+    return red > 200 && green > 110 && blue < 150 && red - blue > 90;
+  }
+  // → доля пламени у левого и правого нижнего угла сетки. На настоящих окнах 2.6–7%
+  function candles(shot, grid) {
+    const { width, height, data } = shot, c = grid.cell, bottom = grid.y + grid.rows * c, right = grid.x + grid.cols * c;
+    const share = (x0) => {
+      let n = 0, all = 0;
+      for (let y = Math.max(0, Math.round(bottom - c)); y < Math.min(height, Math.round(bottom + 1.5 * c)); y++) {
+        for (let x = Math.max(0, Math.round(x0)); x < Math.min(width, Math.round(x0 + 3 * c)); x++) { all++; if (isFlame(data, (y * width + x) * 4)) n++; }
+      }
+      return all ? n / all : 0;
+    };
+    return { left: share(grid.x - 2 * c), right: share(right - c) };
+  }
+  const hasCandles = (shot, grid) => { const s = candles(shot, grid); return Math.min(s.left, s.right) >= 0.008; };
 
   // Прямоугольник снимка → pw×ph×3, с усреднением по 2×2 точкам
   function patch(shot, x, y, width, height, pw = N, ph = N) {
@@ -189,16 +215,24 @@
     const all = templates.map((t) => ({ t, s: score(t, base) })).sort((a, b) => b.s - a.s);
     if (all[0].s < 0.3) return null; // ничего похожего: не тратим время на подбор
     const short = all.slice(0, w * h === 1 ? 6 : 4);
-    const best = short.map((z) => ({ t: z.t, s: z.s }));
-    for (const k of [0.92, 0.97, 1.02, 1.07]) {
+    const best = short.map((z) => ({ t: z.t, s: z.s, at: null }));
+    const tried = new Set();
+    const tryAt = (k, dx, dy) => {
+      const key = k + ':' + dx + ':' + dy;
+      if (tried.has(key)) return;
+      tried.add(key);
       // большой предмет растягивается вокруг центра на ту же долю клетки, что и одиночный
       const sw = W + c * (k - 1) * (w === 1 ? 1 : 1.5), sh = H + c * (k - 1) * (h === 1 ? 1 : 1.5);
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          const p = patch(shot, x + (W - sw) / 2 + dx * c * 0.04, y + (H - sh) / 2 + dy * c * 0.04, sw, sh, w * n, h * n);
-          for (const z of best) { const s = score(z.t, p); if (s > z.s) z.s = s; }
-        }
-      }
+      const p = patch(shot, x + (W - sw) / 2 + dx * c * 0.04, y + (H - sh) / 2 + dy * c * 0.04, sw, sh, w * n, h * n);
+      for (const z of best) { const s = score(z.t, p); if (s > z.s) { z.s = s; z.at = [k, dx, dy]; } }
+    };
+    // сначала через шаг, потом все соседи лучших мест: в два с лишним раза меньше проб, чем подряд все
+    for (const k of [0.92, 0.97, 1.02, 1.07]) for (const dy of [-2, 0, 2]) for (const dx of [-2, 0, 2]) tryAt(k, dx, dy);
+    if (Math.max(...best.map((z) => z.s)) < 0.45) return null; // до порога уже не дотянет
+    for (const z of [...best].sort((a, b) => b.s - a.s).slice(0, 3)) {
+      if (!z.at) continue;
+      const [k, dx, dy] = z.at;
+      for (let ddy = -1; ddy <= 1; ddy++) for (let ddx = -1; ddx <= 1; ddx++) if (Math.abs(dx + ddx) <= 2 && Math.abs(dy + ddy) <= 2) tryAt(k, dx + ddx, dy + ddy);
     }
     best.sort((a, b) => b.s - a.s);
     const top = best[0];
@@ -207,40 +241,63 @@
     const second = Math.max(best.find((z) => z.s < top.s - 0.001)?.s ?? -1, rival ? rival.s : -1);
     // картинки, неотличимые от лучшей: пусть цена покажет все варианты
     const alts = best.slice(1).filter((z) => top.s - z.s < 0.008).map((z) => z.t.name);
-    return { col, row, w, h, name: top.t.name, alts, score: top.s, second, rough: roughness(top.t, base) };
+    return { col, row, w, h, name: top.t.name, alts, score: top.s, second, rough: roughness(top.t, base), strict: !!top.t.strict };
   }
 
   // Все узнанные предметы окна: [{ col, row, w, h, name, alts, score, x, y, size, width, height, deferred }]
-  function recognize(shot, grid, templates, { minScore = 0.6 } = {}) {
-    const filled = Array.from({ length: grid.rows }, (_, row) => Array.from({ length: grid.cols }, (_, col) => occupied(shot, grid, col, row)));
+  // strictScore: порог для картинок с пометкой strict (редкие в этом окне предметы)
+  const bySize = (templates) => {
     const sizes = new Map();
     for (const t of templates) {
       const key = t.w + 'x' + t.h;
       if (!sizes.has(key)) sizes.set(key, []);
       sizes.get(key).push(t);
     }
-    const candidates = [];
-    for (const group of sizes.values()) {
+    return sizes;
+  };
+
+  // Где вообще может лежать предмет какого размера: [{ key, col, row }]
+  function places(shot, grid, templates) {
+    const filled = Array.from({ length: grid.rows }, (_, row) => Array.from({ length: grid.cols }, (_, col) => occupied(shot, grid, col, row)));
+    const out = [];
+    for (const [key, group] of bySize(templates)) {
       const { w, h } = group[0];
       for (let row = 0; row + h <= grid.rows; row++) {
         for (let col = 0; col + w <= grid.cols; col++) {
           let n = 0;
           for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) n += filled[row + j][col + i] ? 1 : 0;
-          if (n < Math.ceil(w * h * 0.6)) continue;
-          const m = matchAt(shot, grid, col, row, group);
-          if (!m || m.score < minScore) continue;
-          // ровный фон вокруг рисунка: предмет целиком. Отложенный предмет серый и с печатью поверх,
-          // поэтому для серой клетки вместо ровного фона требуется явный отрыв от остальных картинок
-          const deferred = m.rough > 10 && cellStats(shot, grid, col, row).chroma < 14 && m.score - m.second >= 0.2;
-          if (m.rough > 10 && !deferred) continue;
-          candidates.push({ ...m, deferred });
+          if (n >= Math.ceil(w * h * 0.6)) out.push({ key, col, row });
         }
       }
     }
-    // клетка принадлежит только одному предмету: сначала самые уверенные
+    return out;
+  }
+
+  // Что из этих мест похоже на предмет
+  function judge(shot, grid, templates, list, { minScore = 0.6, strictScore = 0.75 } = {}) {
+    const sizes = bySize(templates);
+    const candidates = [];
+    for (const { key, col, row } of list) {
+      const m = matchAt(shot, grid, col, row, sizes.get(key));
+      if (!m || m.score < (m.strict ? strictScore : minScore)) continue;
+      // ровный фон вокруг рисунка: предмет целиком. Отложенный предмет серый и с печатью поверх,
+      // поэтому для серой клетки вместо ровного фона требуется явный отрыв от остальных картинок
+      const deferred = m.rough > 10 && cellStats(shot, grid, col, row).chroma < 14 && m.score - m.second >= 0.2;
+      // очень похожая картинка с большим отрывом от остальных это тот самый предмет, даже если фон вокруг неровный
+      // (сжатый кадр трансляции, уголки рамки у уников). У куска большого предмета фон гораздо пестрее
+      const sure = m.rough <= 25 && m.score >= 0.75 && m.score - m.second >= 0.15;
+      if (m.rough > 10 && !deferred && !sure) continue;
+      candidates.push({ ...m, deferred });
+    }
+    return candidates;
+  }
+
+  // Клетка принадлежит только одному предмету: сначала самые уверенные
+  function settle(grid, candidates) {
     const taken = new Set();
     const found = [];
-    for (const m of candidates.sort((a, b) => b.score - a.score)) {
+    // при равенстве по месту: порядок не должен зависеть от того, какой поток ответил первым
+    for (const m of [...candidates].sort((a, b) => b.score - a.score || a.row - b.row || a.col - b.col)) {
       const cells = [];
       for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) cells.push((m.row + j) * grid.cols + m.col + i);
       if (cells.some((k) => taken.has(k))) continue;
@@ -250,7 +307,9 @@
     return found.sort((a, b) => a.row - b.row || a.col - b.col);
   }
 
-  const api = { N, N_BIG, COLS, ROWS, pointsFor, findGrid, detectGrid, patch, template, score, roughness, cellStats, occupied, matchAt, recognize };
+  const recognize = (shot, grid, templates, options) => settle(grid, judge(shot, grid, templates, places(shot, grid, templates), options));
+
+  const api = { N, N_BIG, COLS, ROWS, pointsFor, findGrid, detectGrid, patch, template, score, roughness, cellStats, occupied, matchAt, places, judge, settle, recognize, isFlame, candles, hasCandles };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Ritual = api;
 })(this);
