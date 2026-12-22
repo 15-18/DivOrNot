@@ -1,0 +1,35 @@
+# Once a day: collects the prices of Expedition rewards that poe.ninja does not list and puts them
+# into the "prices" branch (a single commit, replaced every time). The app downloads that file.
+name: prices
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: prices
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Previous prices
+        run: git fetch --depth 1 origin prices && git show FETCH_HEAD:prices.json > prices.json || echo "no previous file"
+      - run: node tools/update-prices.js prices.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cp prices.json out/ && cd out
+          git init -q -b prices
+          git add prices.json
+          git -c user.name=DivOrNot -c user.email=noreply@divornot.invalid commit -q -m "Update reward prices"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" prices
