@@ -66,7 +66,7 @@ class Hub {
     return entry;
   }
 
-  // «Где выбить» подгружается отдельно и не задерживает цену; если вики недоступна, блока просто нет
+  // «Где выбить» подгружается отдельно и не задерживает цену; если PoE2DB недоступен, блока просто нет
   _addDropInfo(entry, item) {
     if (!this.dropInfo) return;
     Promise.resolve()
@@ -77,7 +77,7 @@ class Hub {
         this.emit(entry);
         return this._addDropPrices(entry);
       })
-      .catch(() => { entry.drop = { lines: [T('Данные о выпадении сейчас недоступны (вики не ответила).')], bosses: [] }; this.emit(entry); });
+      .catch(() => { entry.drop = { lines: [T('Данные о выпадении сейчас недоступны (PoE2DB не ответил).')], bosses: [] }; this.emit(entry); });
   }
 
   // Цены добычи подставляются после списка, чтобы список не ждал их загрузки

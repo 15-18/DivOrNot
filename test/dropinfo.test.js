@@ -1,124 +1,93 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DropInfo, parseBossDrops, parseBossKeys, bossesOnKeyPage, cleanText } = require('../src/dropinfo');
+const { DropInfo, parsePage, parseDropList, pageUrl } = require('../src/dropinfo');
 const { Hub } = require('../src/hub');
 const S = require('./fixtures/items');
 
-// Вики-разметка в тех видах, что встречаются на страницах боссов
-const LIST = `==Drops==
-{{Mbox|text= Estimated drop rates from [[version 0.5.0]]. n=295<ref>x</ref>
-}}
-The Boss always drops one of the following:
-* {{il|Veil}} (35%) <!--102-->
-* {{il|page=Mercy}} (can drop [[Raven-Touched]]) (30%)
-* {{il|Range}} (23-34%)
-* {{il|Unknown One}}
-==Lore==
-* {{il|Not A Drop}} (99%)`;
-const TABLE = `==Drops==
-{{Mbox|text= Estimated drop rates from [[version 0.3.0]]<ref name="P" />-[[version 0.5.0]]<ref>y</ref>}}
-{| class="wikitable"
-|-
-! colspan="2" |
-! Regular
-! Uber
-|-
-| Sample size || || 235 || 100
-|-
-| rowspan="2" | '''Guaranteed'''
-|
-* {{il|Morior}}
-| 48%
-| 41%
-|-
-|
-* {{il|Solus}}
-| ?%
-| {{Tooltip | 23% | text | with pipes}}
-|}
-==Videos==`;
+// Страницы PoE2DB в том виде, в каком их отдаёт сайт (урезанные)
+const card = (name, value) => `<div class="card name-value p-1">\n<div class="name">${name} <span class='fas'></span></div>\n<div class="value">${value}</div>\n</div>`;
+const article = (body) => `<div id="markContent"><h1>Title</h1>${body}</div>\n<div><hr style='x'>Wikis Content</div>`;
+const ITEM = `<meta property="og:image" content="https://cdn.poe2db.tw/image/Art/x.webp" />${card('DropLevel', '24')}${card('Class', '<a href="Map_Fragments">Map Fragments</a>')}`;
+const UNIQUE = `<div class="name">Limit</div>\n<div class="value">「<a class="m" href="/us/Xesht">Xesht, We That Are One</a>」Dropped by</div>${article('<h2>Item acquisition</h2><p>Drops in the <a href="Simulacrum">Simulacrum</a>.</p>')}`;
+const BOSS = article(`<p>Boss &amp; more</p><h2>Drops</h2><p>Guaranteed Unique</p><ul>
+<li><a   href="Xophs_Blood">Xoph&#39;s Blood</a></li>
+<li><a href="From_Nothing">From Nothing</a> (Difficulty 4)</li>
+<li>Unconfirmed<ul><li><a href="Penance">Penance</a></li></ul></li>
+<li><a href="Some_Omen">Some Omen</a></li></ul>
+<h5>Unique items from challenge runs</h5><ul><li><a href="The_Last_Flame">The Last Flame</a> → <a href="Temporalis">Temporalis</a></li></ul>
+<h2>Lore</h2><ul><li><a href="Not_A_Drop">Not A Drop</a></li></ul>`);
 
-test('шансы со страницы босса: список и таблица с колонками', () => {
-  const a = parseBossDrops(LIST);
-  assert.equal(a.version, '0.5.0');
-  assert.equal(a.sample, '295');
-  assert.deepEqual([...a.drops], [['Veil', '35%'], ['Mercy', '30%'], ['Range', '23-34%'], ['Unknown One', '']]);
-  const b = parseBossDrops(TABLE);
-  assert.equal(b.version, '0.3.0–0.5.0');
-  assert.equal(b.sample, '235 / 100');
-  assert.equal(b.drops.get('Morior'), 'Regular: 48% · Uber: 41%');
-  assert.equal(b.drops.get('Solus'), 'Uber: 23%'); // «?%» это «нет данных»
+test('страница предмета: источник, уровень, класс, картинка, пояснение', () => {
+  const a = parsePage(ITEM);
+  assert.deepEqual([a.level, a.itemClass, a.icon, a.from], [24, 'Map Fragments', 'https://cdn.poe2db.tw/image/Art/x.webp', []]);
+  const u = parsePage(UNIQUE);
+  assert.deepEqual(u.from, ['Xesht, We That Are One']);
+  assert.equal(u.acquisition, 'Drops in the Simulacrum.');
+  assert.deepEqual(parsePage('<div class="value">「Delirium」Dropped by</div>').from, ['Delirium']);
 });
 
-test('ключи боссов из общей таблицы и со страницы самого ключа', () => {
-  const page = `==List==
-{| class="wikitable" |
-! Location !! Boss !! Key
-|-
-| [[Monolith]] || [[The Arbiter of Ash]] || {{il|Ancient Fragment}}, {{il|Faded Fragment}}
-|-
-| [[Temple]] || [[Atziri]] || {{n/a}}
-|}`;
-  const { keys, bosses } = parseBossKeys(page);
-  assert.equal(keys.get('Faded Fragment'), 'The Arbiter of Ash');
-  assert.ok(bosses.has('Atziri'));
-  const known = ['The Trialmaster', 'The King in the Mists', 'Zarokh, the Temporal'];
-  assert.deepEqual(bossesOnKeyPage("'''Fate''' is required to fight against [[the Trialmaster]].", known), ['The Trialmaster']);
-  assert.deepEqual(bossesOnKeyPage('It was originally used to access [[The King in the Mists]].', known), []); // история не считается
-  assert.deepEqual(bossesOnKeyPage('Can be used to gain entry to the [[Trial of the Sekhemas]].', known), ['Zarokh, the Temporal']);
+test('список добычи босса: сложность, неподтверждённое, награда за реликвию; другие разделы не берутся', () => {
+  const d = parsePage(BOSS).drops;
+  assert.deepEqual(d.map((x) => x.name), ["Xoph's Blood", 'From Nothing', 'Penance', 'Some Omen', 'Temporalis']);
+  assert.equal(d[1].difficulty, '4');
+  assert.deepEqual(d.map((x) => x.unconfirmed), [false, false, true, false, false]);
+  assert.equal(d[4].relic, 'The Last Flame');
+  assert.deepEqual(parseDropList(''), []);
 });
 
-test('всплывающие карточки вики не попадают в текст источника', () => {
-  const html = 'Drops using &lt;span class="hoverbox"&gt;&lt;span class="hoverbox__activator"&gt;[[File:x.png|16px]][[The Flame|The Flame]]&lt;/span&gt;&lt;span class="hoverbox__display"&gt;&lt;span&gt;The Flame&lt;/span&gt; Requires Level 64&lt;/span&gt;&lt;/span&gt; only.';
-  assert.equal(cleanText(html), 'Drops using The Flame only.');
+test('адрес страницы: апострофы выпадают, запятая кодируется', () => {
+  assert.equal(pageUrl("Xoph's Blood"), 'https://poe2db.tw/us/Xophs_Blood');
+  assert.equal(pageUrl('Zarokh, the Temporal'), 'https://poe2db.tw/us/Zarokh%2C_the_Temporal');
 });
 
-function fakeWiki({ fail429 = false } = {}) {
+function fakeSite({ status = 200, pages = {} } = {}) {
   const calls = [];
-  const pages = {
-    'Pinnacle boss': '{| class="wikitable"\n! Encounter !! Boss !! Key\n|-\n| [[Breach]] || [[Xesht]] || {{il|Breach Sac}}\n|}',
-    Xesht: '==Drops==\n* {{il|Xoph Blood}} (14%)\n* {{il|Some Omen}} (50%)\n==Lore==',
-  };
   const fetchImpl = async (url) => {
     calls.push(url);
-    if (fail429) return { ok: false, status: 429, headers: { get: () => '30' }, json: async () => ({}) };
-    const u = new URL(url);
-    let body;
-    if (u.searchParams.get('action') === 'query') {
-      const list = u.searchParams.get('titles').split('|').map((t) => ({ title: t, revisions: [{ slots: { main: { '*': pages[t] || '' } } }] }));
-      body = { query: { pages: Object.fromEntries(list.map((p, i) => [i, p])) } };
-    } else {
-      const w = u.searchParams.get('where');
-      if (w.includes('items.rarity="Unique"')) body = { cargoquery: [{ title: { name: 'Hand of X', 'drop text': 'Drops from Xesht.' } }] };
-      else if (w.includes('Breach Sac')) body = { cargoquery: [{ title: { class: 'Map Fragment', 'drop enabled': '1', 'drop text': null, 'drop level': '65' } }] };
-      else body = { cargoquery: [] };
-    }
-    return { ok: true, status: 200, headers: { get: () => null }, json: async () => body };
+    const body = pages[url];
+    const code = status !== 200 ? status : body == null ? 404 : 200;
+    return { ok: code === 200, status: code, headers: { get: () => '30' }, text: async () => body };
   };
   return { calls, fetchImpl };
 }
 
-test('проходка: уники босса с шансами, лишнее отфильтровано, ответы кэшируются', async () => {
-  const w = fakeWiki();
-  const di = new DropInfo({ fetchImpl: w.fetchImpl, spacingMs: 0, isUnique: (n) => n === 'Xoph Blood' || n === 'Hand of X' });
-  const item = { name: 'Breach Sac', baseType: 'Breach Sac', rarity: 'Normal' };
+test('проходка: уники босса с его страницы, не уники отфильтрованы, ответы кэшируются', async () => {
+  const site = fakeSite({ pages: { [pageUrl('Breachlord Sac')]: ITEM, [pageUrl('Xesht, We That Are One')]: BOSS } });
+  const di = new DropInfo({ fetchImpl: site.fetchImpl, spacingMs: 0, isUnique: (n) => n === "Xoph's Blood" || n === 'Temporalis' });
+  const item = { name: 'Breachlord Sac', baseType: 'Breachlord Sac', rarity: 'Normal' };
   const r = await di.forItem(item, 'gear');
-  assert.equal(r.bosses.length, 1);
-  assert.equal(r.bosses[0].boss, 'Xesht');
-  assert.deepEqual(r.bosses[0].drops.map((d) => [d.name, d.chance]), [['Xoph Blood', '14%'], ['Hand of X', '']]);
-  const n = w.calls.length;
+  assert.equal(r.bosses[0].boss, 'Xesht, We That Are One');
+  assert.deepEqual(r.bosses[0].drops.map((d) => [d.name, d.note]), [["Xoph's Blood", ''], ['Temporalis', 'с реликвией The Last Flame']]);
+  assert.equal(r.icon, 'https://cdn.poe2db.tw/image/Art/x.webp');
+  assert.equal(site.calls.length, 2);
   await di.forItem(item, 'gear');
-  assert.equal(w.calls.length, n); // второй раз всё из кэша
+  assert.equal(site.calls.length, 2); // второй раз всё из кэша
 });
 
-test('подозрительное имя в вики не отправляется; после 429 запросы приостанавливаются', async () => {
-  const w = fakeWiki({ fail429: true });
-  const di = new DropInfo({ fetchImpl: w.fetchImpl, spacingMs: 0 });
+test('незнакомый предмет: так и пишется', async () => {
+  const site = fakeSite();
+  const di = new DropInfo({ fetchImpl: site.fetchImpl, spacingMs: 0 });
+  const r = await di.forItem({ name: 'No Such Item', rarity: 'Unique' }, 'unique');
+  assert.match(r.lines[0], /нет записи/);
+});
+
+test('подозрительное имя на сайт не отправляется; после 429 запросы приостанавливаются', async () => {
+  const site = fakeSite({ status: 429 });
+  const di = new DropInfo({ fetchImpl: site.fetchImpl, spacingMs: 0 });
   assert.equal(await di.forItem({ name: 'x" OR 1=1 --', rarity: 'Unique' }, 'unique'), null);
-  assert.equal(w.calls.length, 0);
+  assert.equal(site.calls.length, 0);
   await assert.rejects(() => di.forItem({ name: 'Some Item', rarity: 'Unique' }, 'unique'));
   await assert.rejects(() => di.forItem({ name: 'Other Item', rarity: 'Unique' }, 'unique'));
-  assert.equal(w.calls.length, 1); // второй запрос не ушёл: ждём
+  assert.equal(site.calls.length, 1); // второй запрос не ушёл: ждём
+});
+
+test('оборванное соединение пробуется ещё раз', async () => {
+  let n = 0;
+  const site = fakeSite({ pages: { [pageUrl('Some Orb')]: ITEM } });
+  const di = new DropInfo({ fetchImpl: async (u) => { if (!n++) throw new Error('ECONNRESET'); return site.fetchImpl(u); }, spacingMs: 0 });
+  const r = await di.forItem({ name: 'Some Orb', rarity: 'Currency' }, 'currency');
+  assert.equal(n, 2);
+  assert.ok(r.lines.length);
 });
 
 test('хаб добавляет «где выбить» к записи и не ломается без вики', async () => {

@@ -20,31 +20,30 @@
   }
 
   // Картинки берутся только с этих сайтов
-  const ART = /^https:\/\/(assets\.poe\.ninja|web\.poecdn\.com|www\.poe2wiki\.net)\//;
+  const ART = /^https:\/\/(assets\.poe\.ninja|web\.poecdn\.com|cdn\.poe2db\.tw)\//;
   function artBlock(url) {
     return url && ART.test(url) ? `<div class="art"><img src="${esc(url)}" alt=""></div>` : '';
   }
 
-  // «Где выбить» и добыча с босса по проходке (данные вики)
+  // «Где выбить» и добыча с босса по проходке (данные PoE2DB)
   function dropBlock(d) {
     if (!d || (!d.lines.length && !d.bosses.length)) return '';
     let html = `<div class="where"><div class="wt">${T('Где выбить')}</div>`;
     for (const l of d.lines) html += `<div class="wl">${esc(l)}</div>`;
     for (const b of d.bosses) {
-      const basis = [b.version ? T('версия {0}', b.version) : '', b.sample ? T('выборка {0}', b.sample) : ''].filter(Boolean).join(', ');
       html += `<div class="wt boss">${esc(T('Что падает: {0}', b.boss))}</div><table class="loot">` +
         b.drops.map((x) => {
           const row = b.prices && b.prices.rows.find((r) => r.name === x.name);
           const price = !b.prices ? '' : `<td class="n">${row && row.div != null ? esc(root.Evaluate.money(row.div, b.prices.exDiv)) + (row.listings != null && row.listings < 20 ? ` <span class="chip warn" title="${T('Мало предложений: цена неточная')}">${T('мало')}</span>` : '') : '<span class="muted">—</span>'}</td>`;
-          return `<tr><td class="u">${esc(x.name)}${x.note ? ` <span class="chip">${esc(x.note)}</span>` : ''}</td><td class="n">${x.chance ? esc(x.chance) : `<span class="muted">${T('шанс неизвестен')}</span>`}</td>${price}</tr>`;
+          return `<tr><td class="u">${esc(x.name)}${x.note ? ` <span class="chip">${esc(x.note)}</span>` : ''}</td>${price}</tr>`;
         }).join('') +
-        `</table><div class="wn">${T('Шансы: оценки сообщества{0}, не официальные.', basis ? ' (' + esc(basis) + ')' : '')} <a href="#" data-wiki="${esc(b.url)}">${T('Вики')}</a></div>`;
+        `</table><div class="wn">${T('Шансы выпадения в PoE2DB не указаны.')} <a href="#" data-source="${esc(b.url)}">${T('страница босса')}</a></div>`;
       if (b.prices) html += `<div class="wn">${T('Цены: poe.ninja')}${b.prices.updatedAt ? esc(T(', обновлены {0}', ago(b.prices.updatedAt))) : ''}.</div>`;
     }
     if (d.checkedAt) html += d.stale
-      ? `<div class="note">${esc(T('Вики не ответила: показаны данные от {0}.', new Date(d.checkedAt).toLocaleString(root.I18n.locale())))}</div>`
-      : `<div class="wn">${esc(T('Вики проверена {0}.', ago(d.checkedAt)))}</div>`;
-    html += `<div class="wn">${T('Данные: poe2wiki.net (CC BY-NC-SA 3.0)')}${d.url ? `, <a href="#" data-wiki="${esc(d.url)}">${T('страница предмета')}</a>` : ''}</div></div>`;
+      ? `<div class="note">${esc(T('PoE2DB не ответил: показаны данные от {0}.', new Date(d.checkedAt).toLocaleString(root.I18n.locale())))}</div>`
+      : `<div class="wn">${esc(T('PoE2DB проверен {0}.', ago(d.checkedAt)))}</div>`;
+    html += `<div class="wn">${T('Данные: poe2db.tw (CC BY-NC-SA 3.0)')}${d.url ? `, <a href="#" data-source="${esc(d.url)}">${T('страница предмета')}</a>` : ''}</div></div>`;
     return html;
   }
 
@@ -169,7 +168,7 @@
       };
       go.addEventListener('click', () => h.onSearch && h.onSearch(entry.id, apply()));
     }
-    el.querySelectorAll('[data-wiki]').forEach((a2) => a2.addEventListener('click', (e) => { e.preventDefault(); if (h.onOpen) h.onOpen(a2.dataset.wiki); }));
+    el.querySelectorAll('[data-source]').forEach((a2) => a2.addEventListener('click', (e) => { e.preventDefault(); if (h.onOpen) h.onOpen(a2.dataset.source); }));
     links();
     const retry = el.querySelector('[data-retry]');
     if (retry) retry.addEventListener('click', () => h.onSearch && h.onSearch(entry.id, a.selection || undefined));

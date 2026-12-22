@@ -6,8 +6,8 @@ const { TradeClient } = require('../src/trade-client');
 const { Hub } = require('../src/hub');
 
 const netError = (code) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(code), { code }) });
-const probeOf = (status) => async () => ['trade', 'ninja', 'wiki', 'rewards'].map((service) => ({ service, ok: status[service] === 200, status: status[service] || 0, code: status[service] ? null : 'ENOTFOUND', ms: 5 }));
-const ALL_OK = { trade: 200, ninja: 200, wiki: 200, rewards: 200 };
+const probeOf = (status) => async () => ['trade', 'ninja', 'rewards'].map((service) => ({ service, ok: status[service] === 200, status: status[service] || 0, code: status[service] ? null : 'ENOTFOUND', ms: 5 }));
+const ALL_OK = { trade: 200, ninja: 200, rewards: 200 };
 const failing = (status, body) => new TradeClient({ sleep: async () => {}, fetchImpl: async () => ({ status, ok: false, headers: { get: (k) => (k === 'retry-after' ? '60' : null) }, text: async () => body || '' }) });
 const tradeError = (status, body) => failing(status, body).get('data/stats').then(() => null, (e) => e);
 
@@ -44,7 +44,7 @@ test('проверка связи: общий вывод и кэш ответа'
   const probe = makeProbe({ fetchImpl: async () => { calls++; return { status: 200, text: async () => '' }; } });
   await probe();
   await probe();
-  assert.equal(calls, 4);
+  assert.equal(calls, 3);
 });
 
 test('хаб отдаёт окну объяснение вместо сырой ошибки', async () => {

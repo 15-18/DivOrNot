@@ -7,8 +7,7 @@ const { t: T } = require('../public/i18n');
 const SERVICES = {
   trade: { name: 'Трейд PoE', url: 'https://www.pathofexile.com/api/trade2/data/leagues' },
   ninja: { name: 'poe.ninja', url: 'https://poe.ninja/poe2/api/economy/leagues' },
-  wiki: { name: 'Вики PoE2', url: 'https://www.poe2wiki.net/api.php?action=query&meta=siteinfo&format=json' },
-  rewards: { name: 'PoE2DB (список наград)', url: 'https://poe2db.tw/robots.txt' },
+  rewards: { name: 'PoE2DB (награды и дроп)', url: 'https://poe2db.tw/robots.txt' },
 };
 const NEWS_URL = 'https://www.pathofexile.com/news';
 const SIDES = { site: 'Не у тебя: проблема на сайте', you: 'На твоей стороне', limit: 'Лимит запросов', unknown: 'Причина неясна', app: 'Ошибка программы', ok: 'Всё работает' };
