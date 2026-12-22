@@ -16,6 +16,9 @@ Add-Type -AssemblyName System.Drawing
 
 $segs = Get-Content -Raw -LiteralPath $SegFile | ConvertFrom-Json
 $img = [System.Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Path).Path)
+# снимок освобождается и при ошибке: помощник живёт долго, и занятый файл потом не удалить
+$bmp = $null; $g = $null
+try {
 $bmp = New-Object System.Drawing.Bitmap $Width, $Height
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.Clear([System.Drawing.Color]::Black)
@@ -39,4 +42,8 @@ foreach ($s in $segs) {
   $g.DrawImage($img, $dest, [int]$s.x, [int]$s.y, [int]$s.w, [int]$s.h, [System.Drawing.GraphicsUnit]::Pixel, $ia)
 }
 $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
-$g.Dispose(); $bmp.Dispose(); $img.Dispose()
+} finally {
+  if ($g) { $g.Dispose() }
+  if ($bmp) { $bmp.Dispose() }
+  $img.Dispose()
+}

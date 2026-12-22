@@ -32,6 +32,9 @@ const UNIQUE_VERSION = 2; // то же для разделов уникальн�
 const CATALOG_TYPES = ['UniqueArmours', 'UniqueWeapons', 'UniqueAccessories', 'UniqueJewels', 'UniqueFlasks', 'UniqueCharms']; // то, что может предложить ритуал
 const RETRY_MS = 60 * 1000; // пауза перед повторной загрузкой после ошибки
 const CACHE_VERSION = 2; // меняется, когда в кэше появляются новые поля
+const PARALLEL = 3; // сколько разделов запрашивается одновременно
+// цены не старше этого показываются сразу, а обновление идёт в фоне: сам poe.ninja пересчитывает PoE2 примерно раз в час
+const SHOW_AT_ONCE_MS = 30 * 60 * 1000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const prettify = (slug) => slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -60,7 +63,7 @@ class Ninja {
     this.dir = o.dataDir || null; // null: без записи на диск (для тестов)
     this.ua = o.userAgent || 'poe2-reward-prices/0.1 (personal tool)';
     this.fetch = o.fetchImpl || fetch;
-    this.spacingMs = o.spacingMs ?? 1500;
+    this.spacingMs = o.spacingMs ?? 500; // пауза между пачками запросов
     this.ttlMs = o.ttlMs ?? 10 * 60 * 1000; // столько poe.ninja сам разрешает кэшировать (max-age=600)
     this.failedAt = new Map(); // лига → когда обновление последний раз не удалось
     this.catalogs = new Map(); // лига → идущая сейчас загрузка уников
@@ -68,6 +71,7 @@ class Ninja {
     this.now = o.now || Date.now;
     this.cache = this._load();
     this.inflight = new Map();
+    this.joined = new Map(); // лига → { parts, items }: склеенный список цен, пока части те же
     this.lastErrors = [];
   }
 
@@ -126,15 +130,26 @@ class Ninja {
     return this.cache.leagues.list;
   }
 
-  // Обновляет устаревшие категории лиги по одной. Свежие категории (моложе TTL) не трогает.
+  // Выполняет запросы пачками с паузой между ними
+  async _batches(list, run) {
+    for (let i = 0; i < list.length; i += PARALLEL) {
+      if (i) await sleep(this.spacingMs);
+      await Promise.all(list.slice(i, i + PARALLEL).map(run));
+    }
+  }
+
+  // Обновляет устаревшие категории лиги. Свежие категории (моложе TTL) не трогает.
   refresh(league) {
     if (this.inflight.has(league)) return this.inflight.get(league);
     const p = (async () => {
       const errors = [];
-      for (const type of this.types) {
+      const due = this.types.filter((type) => {
+        const c = this.cache.overview[`${league}|${type}`];
+        return !(c && c.v === CACHE_VERSION && this.now() - c.ts < this.ttlMs);
+      });
+      await this._batches(due, async (type) => {
         const key = `${league}|${type}`;
         const c = this.cache.overview[key];
-        if (c && c.v === CACHE_VERSION && this.now() - c.ts < this.ttlMs) continue;
         try {
           const url = `${BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`;
           const res = await this._get(url, c && c.v === CACHE_VERSION ? c.etag : undefined);
@@ -144,8 +159,7 @@ class Ninja {
           errors.push(`${type}: ${e.message}`);
         }
         this._save();
-        await sleep(this.spacingMs);
-      }
+      });
       this.lastErrors = errors;
       if (errors.length) this.failedAt.set(league, this.now());
       else this.failedAt.delete(league);
@@ -189,7 +203,6 @@ class Ninja {
       if (res.notModified && c) c.ts = this.now();
       else c = this.cache.uniques[key] = { rows: parseUniques(res.json), ts: this.now(), etag: res.etag, v: UNIQUE_VERSION };
       this._save();
-      await sleep(this.spacingMs);
     } catch {
       // остаётся прежний раздел, если он есть
     }
@@ -200,12 +213,17 @@ class Ninja {
   uniqueCatalog(league) {
     if (!this.catalogs.has(league)) {
       const p = (async () => {
-        for (const type of CATALOG_TYPES) await this._uniqueSection(league, type);
+        await this._batches(CATALOG_TYPES, (type) => this._uniqueSection(league, type));
         return { rows: this.cachedUniques(league) };
       })().finally(() => this.catalogs.delete(league));
       this.catalogs.set(league, p);
     }
-    return this.catalogs.get(league);
+    // всё уже загружено и не старое: отдаём сразу, обновление дойдёт в фоне
+    const ready = CATALOG_TYPES.every((type) => {
+      const c = this.cache.uniques && this.cache.uniques[`${league}|${type}`];
+      return c && c.v === UNIQUE_VERSION && this.now() - c.ts < SHOW_AT_ONCE_MS;
+    });
+    return ready ? Promise.resolve({ rows: this.cachedUniques(league) }) : this.catalogs.get(league);
   }
 
   // То, что уже загружено (без обращения к сети)
@@ -214,27 +232,38 @@ class Ninja {
   }
 
   snapshot(league) {
-    const items = [];
     let oldest = Infinity;
     const missing = [];
+    const parts = [];
     for (const type of this.types) {
       const c = this.cache.overview[`${league}|${type}`];
       if (!c) {
         missing.push(type);
         continue;
       }
-      items.push(...c.items);
+      parts.push(c.items);
       if (c.v !== CACHE_VERSION) missing.push(type); // кэш прошлой версии программы: перечитать
       oldest = Math.min(oldest, c.ts);
+    }
+    // Пока цены не обновились, отдаётся тот же самый список: по нему программа запоминает словари названий и не строит их
+    // заново при каждом чтении награды
+    const prev = this.joined.get(league);
+    let items;
+    if (prev && prev.parts.length === parts.length && prev.parts.every((p, i) => p === parts[i])) items = prev.items;
+    else {
+      items = parts.flat();
+      this.joined.set(league, { parts, items });
     }
     return { items, updatedAt: items.length ? oldest : null, missing };
   }
 
-  // Для оценки: устаревшие цены сначала обновляются (ожидание не дольше waitMs) и только потом отдаются.
+  // Для оценки: цены не старше получаса отдаются сразу (обновление идёт в фоне), более старые сначала обновляются
+  // (ожидание не дольше waitMs) и только потом отдаются.
   // Если обновление недавно не удалось, не ждёт и отдаёт то, что есть: возраст данных виден в окне.
   async current(league, { waitMs = 30000 } = {}) {
     const r = await this.get(league);
     if (!r.refreshing || this.now() - (this.failedAt.get(r.league) ?? -Infinity) < this.ttlMs) return r;
+    if (r.items.length && !r.missing.length && this.now() - r.updatedAt < SHOW_AT_ONCE_MS) return r;
     let timer;
     await Promise.race([this.refresh(r.league).catch(() => {}), new Promise((done) => { timer = setTimeout(done, waitMs); })]);
     clearTimeout(timer);

@@ -5,7 +5,8 @@
 param(
   [Parameter(Mandatory = $true)][string]$Path,
   [string]$Lang = 'en-US',
-  [double]$Scale = 1.0
+  [double]$Scale = 1.0,
+  [string]$Region = '' # «x,y,ширина,высота»: читать только эту часть; координаты в ответе всё равно от всей картинки
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -32,6 +33,8 @@ function Await($op, [Type]$type) {
 }
 
 $full = (Resolve-Path -LiteralPath $Path).Path
+$stream = $null; $bitmap = $null
+try {
 $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($full)) ([Windows.Storage.StorageFile])
 $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
 $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
@@ -40,12 +43,25 @@ $height = [int]$decoder.PixelHeight
 
 # Увеличение картинки перед распознаванием помогает на мелком шрифте, но у движка есть предел размера стороны
 $maxSide = [Windows.Media.Ocr.OcrEngine]::MaxImageDimension
-$Scale = [Math]::Min($Scale, $maxSide / [Math]::Max($width, $height))
+$rx = 0; $ry = 0; $rw = $width; $rh = $height
+if ($Region) {
+  $p = $Region.Split(',')
+  $rx = [Math]::Max(0, [int]$p[0]); $ry = [Math]::Max(0, [int]$p[1])
+  $rw = [Math]::Min($width - $rx, [int]$p[2]); $rh = [Math]::Min($height - $ry, [int]$p[3])
+}
+$Scale = [Math]::Min($Scale, $maxSide / [Math]::Max($rw, $rh))
 $transform = New-Object Windows.Graphics.Imaging.BitmapTransform
 if ($Scale -ne 1.0) {
   $transform.ScaledWidth = [uint32][Math]::Round($width * $Scale)
   $transform.ScaledHeight = [uint32][Math]::Round($height * $Scale)
   $transform.InterpolationMode = [Windows.Graphics.Imaging.BitmapInterpolationMode]::Fant
+}
+if ($Region) {
+  # вырез задаётся в пикселях уже увеличенной картинки
+  $bounds = New-Object Windows.Graphics.Imaging.BitmapBounds
+  $bounds.X = [uint32][Math]::Floor($rx * $Scale); $bounds.Y = [uint32][Math]::Floor($ry * $Scale)
+  $bounds.Width = [uint32][Math]::Floor($rw * $Scale); $bounds.Height = [uint32][Math]::Floor($rh * $Scale)
+  $transform.Bounds = $bounds
 }
 $bitmap = Await ($decoder.GetSoftwareBitmapAsync(
     [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,
@@ -63,7 +79,7 @@ $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]
 
 function Box($rect) {
   [ordered]@{
-    x = [Math]::Round($rect.X / $Scale, 1); y = [Math]::Round($rect.Y / $Scale, 1)
+    x = [Math]::Round($rect.X / $Scale + $rx, 1); y = [Math]::Round($rect.Y / $Scale + $ry, 1)
     w = [Math]::Round($rect.Width / $Scale, 1); h = [Math]::Round($rect.Height / $Scale, 1)
   }
 }
@@ -82,7 +98,7 @@ foreach ($line in $result.Lines) {
   if ($words.Count -eq 0) { continue }
   $lines += [ordered]@{
     text = $line.Text
-    x = [Math]::Round($minX / $Scale, 1); y = [Math]::Round($minY / $Scale, 1)
+    x = [Math]::Round($minX / $Scale + $rx, 1); y = [Math]::Round($minY / $Scale + $ry, 1)
     w = [Math]::Round(($maxX - $minX) / $Scale, 1); h = [Math]::Round(($maxY - $minY) / $Scale, 1)
     words = $words
   }
@@ -92,3 +108,7 @@ foreach ($line in $result.Lines) {
 $angle = 0.0
 if ($null -ne $result.TextAngle) { $angle = [Math]::Round([double]$result.TextAngle, 2) }
 [ordered]@{ width = $width; height = $height; angle = $angle; lines = $lines } | ConvertTo-Json -Depth 6 -Compress
+} finally {
+  if ($bitmap) { $bitmap.Dispose() }
+  if ($stream) { $stream.Dispose() }
+}

@@ -38,6 +38,14 @@ function readSize(file) {
   return null;
 }
 
+// Список наград экспедиции всегда слева, а его размеры растут вместе с высотой экрана. Чтение только этой области
+// увеличивает буквы (на полном кадре тёмный текст на пергаменте почти не читается) и не цепляет журнал заданий справа.
+// Узкую картинку (вырезанный список) читаем целиком.
+function panelRegion(size) {
+  if (!size || size.width / size.height < 1.5) return null;
+  return { x: 0, y: 0, w: Math.min(size.width, Math.round(size.height * 0.65)), h: Math.round(size.height * 0.85) };
+}
+
 function slim(ocr) {
   return {
     width: ocr.width,
@@ -84,20 +92,35 @@ async function cropPass(file, rows, k, W, H, tmpDir, id, lang) {
 }
 
 // vocab нужен, чтобы понять, какие строки найдены и вырезать их для второго прохода.
-async function scanFile(file, vocab, tmpDir, { lang } = {}) {
+// early(ocrs) вызывается после двух полных проходов, если что-то уже опозналось: цены можно показать, не дожидаясь вырезок
+async function scanFile(file, vocab, tmpDir, { lang, panel, early } = {}) {
   const t0 = Date.now();
   const id = crypto.randomBytes(6).toString('hex');
   // Размер картинки узнаём из первого прохода, но масштабы нужны заранее: на крупных кадрах (от ~1400 px) текст и так
   // достаточно крупный, а утроение большой картинки самое медленное место. Детали добирают проходы по вырезкам.
   const size = readSize(file);
-  const scales = size && size.width >= 1400 ? [1, 2] : [2, 3];
-  const [a, b] = await Promise.all(scales.map((scale) => ocrFile(file, { scale, lang })));
+  const region = panel ? panelRegion(size) : null;
+  const width = region ? region.w : size && size.width;
+  const scales = width >= 1400 ? [1, 2] : [2, 3];
+  // показ заранее не должен ломать чтение: ошибка в нём не повод считать, что язык не тот
+  const show = async (ocrs) => { if (early) await (async () => early(ocrs))().catch((e) => console.error('early labels:', e.message)); };
+  const runs = scales.map((scale) => ocrFile(file, { scale, lang, region }));
+  // цены можно показать уже по первому готовому проходу: второй, самый долгий, их потом уточнит
+  const quick = early ? Promise.race(runs).then((o) => { const one = slim(o); return Math.abs(one.angle) < 0.3 ? show([one]) : null; }, () => null) : null;
+  const [a, b] = await Promise.all(runs);
+  if (quick) await quick; // два показа не должны идти одновременно
   // Проход, в котором движок «выпрямил» наклонный текст, даёт координаты в другой системе: берём его, только если других нет
   let ocrs = [slim(a), slim(b)];
   const straight = ocrs.filter((o) => Math.abs(o.angle) < 0.3);
   if (straight.length) ocrs = straight;
-  const rows = Match.recognizeRows(ocrs, vocab.index).filter((r) => r.m);
-  if (rows.length) {
+  const read = Match.recognizeRows(ocrs, vocab.index);
+  // перечитываем крупнее и строки с количеством, где название не узналось: там чаще всего потерялась часть слова
+  const rows = read.filter((r) => r.m || !r.qtyGuessed);
+  // всё прочитано дважды и совпало точно: перечитывать крупнее нечего
+  const sure = rows.length > 0 && rows.every((r) => r.m && r.m.exact && !r.qtyGuessed && !r.qtyConflict && r.readCount >= 2);
+  if (read.some((r) => r.m) && !sure) {
+    // показ заранее не должен ломать чтение: ошибка в нём не повод считать, что язык не тот
+    await show([...ocrs]);
     try {
       const crops = await Promise.all([4, 6].map((k) => cropPass(file, rows, k, a.width, a.height, tmpDir, id, lang)));
       ocrs.push(...crops.filter(Boolean));
@@ -129,4 +152,4 @@ function sweepTmp(tmpDir) {
   } catch { /* папки ещё нет */ }
 }
 
-module.exports = { scanFile, scanBuffer, readSize, sweepTmp };
+module.exports = { scanFile, scanBuffer, readSize, sweepTmp, panelRegion };
