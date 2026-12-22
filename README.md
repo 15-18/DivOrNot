@@ -30,6 +30,9 @@ The keys work only while the game window is active. You can turn that off and ch
 - Currency, runes and fragments are priced from poe.ninja; gear is searched on the official trade site.
 - Pick the mods, corruption, quality, sockets and item level in the price window and search again.
 - Shows where a unique drops and what a boss can drop for a given key.
+- Writes prices over Expedition and Ritual rewards as soon as the window opens, and removes them when it closes (on by default).
+- Prices skill gems and other rewards missing from poe.ninja on the official trade site; on a scrolled list it tells you if a better reward is out of view.
+- Optional (beta, off by default): draws a suggested Expedition explosive route over the open map. Not tested inside the game yet.
 - Respects the trade site rate limits and counts down when it has to wait.
 - Tells you when a new version is out.
 
@@ -47,11 +50,11 @@ These pages are in Russian:
 
 ## Game rules
 
-One key press means one action: a single Ctrl+C or a single screen capture. The app does not read game memory or touch the game process. This is an unofficial tool, not made or endorsed by Grinding Gear Games. It has not been tested inside the game yet.
+One key press means one action: a single Ctrl+C or a single screen capture. Expedition and Ritual prices appear by themselves: while the game window is active, the app looks at the screen a few times a second to notice a reward window (in memory, nothing is saved or sent). You can turn that off in the settings. Apart from that, the screen is watched only for the explosive route, if you turn it on, and while reward labels are shown, to remove them when the window closes. The app does not read game memory or touch the game process. So that your character does not walk on the letter of the price key, the app takes that key press before the game does (a keyboard hook): it sees key presses but reacts only to its own combinations and records nothing. This is an unofficial tool, not made or endorsed by Grinding Gear Games. It has not been tested inside the game yet.
 
 ## Acknowledgments
 
-[poe.ninja](https://poe.ninja), [poe2wiki.net](https://www.poe2wiki.net), [PoE2DB](https://poe2db.tw) and the official Path of Exile 2 trade site. Details in [THIRD_PARTY.md](THIRD_PARTY.md).
+[poe.ninja](https://poe.ninja), [PoE2DB](https://poe2db.tw) and the official Path of Exile 2 trade site. Details in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 
