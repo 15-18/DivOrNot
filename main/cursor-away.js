@@ -42,4 +42,28 @@ function awayTracker(box, threshold = AWAY) {
   };
 }
 
-module.exports = { boxOf, distance, awayTracker, LABEL_W, PAD, AWAY };
+const EDGE = 16; // выход за рамку окна цены на столько DIP его закрывает: задетый край ещё не выход
+
+// Окно цены открывается рядом с курсором, а не под ним, поэтому «курсор вне окна» ещё не повод его убирать:
+//  - курсор побывал в окне и вышел за рамку: убрать сразу;
+//  - в окно не заходил, но уходит прочь (дальше от предмета и от окна): убрать, как подписи наград.
+// Вызывается с положением курсора и текущими границами окна { x, y, w, h }; true, когда пора убрать.
+function popupTracker() {
+  let prev = null, away = 0, entered = false, shape = '';
+  return (p, box) => {
+    // окно подросло, когда пришла цена, или передвинулось: прежнее «был внутри» к новой рамке не относится
+    const key = `${box.x},${box.y},${box.w},${box.h}`;
+    if (key !== shape) { shape = key; entered = false; }
+    const d = distance(box, p);
+    if (d === 0) { entered = true; away = 0; }
+    else if (prev) {
+      const was = distance(box, prev);
+      if (d > was) away += d - was;
+      else if (d < was) away = 0;
+    }
+    prev = p;
+    return entered ? d > EDGE : away >= AWAY;
+  };
+}
+
+module.exports = { boxOf, distance, awayTracker, popupTracker, LABEL_W, PAD, AWAY, EDGE };

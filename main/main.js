@@ -43,7 +43,7 @@ const { counterBox, digitsImage, parseCount, HEIGHT: ROUTE_HEIGHT } = require('.
 const { ocrFile } = require('../src/ocr');
 const { KeySender } = require('./keysender');
 const { KeyHook } = require('./key-hook');
-const { boxOf, awayTracker, LABEL_W } = require('./cursor-away');
+const { boxOf, awayTracker, popupTracker, LABEL_W } = require('./cursor-away');
 const { GameWatch } = require('./game-watch');
 const { copyItemText, saveClipboard } = require('./clipboard-copy');
 
@@ -66,7 +66,7 @@ let overlayHidden = false; // подписи на время спрятаны: �
 let spare = null; // заранее загруженное окно подписей: по клавише не надо ждать его загрузки
 let autoReading = null; // чтение списка автопоказом, которое идёт прямо сейчас
 let routeWin = null, routeWinReady = null, route = null, routeDisp = null; // маршрут взрывчатки поверх карты
-let quitting = false, popupTimer = null, overlayTimer = null, scanBusy = false, priceBusy = false;
+let quitting = false, popupTimer = null, popupWatch = null, overlayTimer = null, scanBusy = false, priceBusy = false;
 let popupPoint = { x: 100, y: 100 }, popupHeight = 260;
 let hotkeys = { price: null, scan: null, menu: null }; // true / false / null (не пытались)
 let gameWatch = null;
@@ -204,13 +204,24 @@ function armPopupTimer(extraMs = 0) {
   clearTimeout(popupTimer);
   popupTimer = setTimeout(function tick() {
     if (!popupWin || !popupWin.isVisible()) return;
-    // Пока цена ещё считается, курсор над окном или в нём что-то вводят, не скрываем
+    // Пока цена ещё считается или курсор над окном, по времени не скрываем (увод курсора закрывает раньше: watchPopup)
     const latest = services.hub.history[0];
     if (latest && latest.state === 'busy') { popupTimer = setTimeout(tick, 2000); return; }
     const c = screen.getCursorScreenPoint(), b = popupWin.getBounds();
     if (c.x >= b.x && c.x <= b.x + b.width && c.y >= b.y && c.y <= b.y + b.height) { popupTimer = setTimeout(tick, 2000); return; }
     hidePopup();
   }, settings.get().popupSeconds * 1000 + extraMs);
+}
+
+// Увёл курсор за рамку окна цены: окно закрывается. Смотрим только, где курсор, и только пока окно открыто.
+function watchPopup() {
+  clearInterval(popupWatch);
+  const gone = popupTracker();
+  popupWatch = setInterval(() => {
+    if (!popupWin || popupWin.isDestroyed() || !popupWin.isVisible()) return clearInterval(popupWatch);
+    const b = popupWin.getBounds();
+    if (gone(screen.getCursorScreenPoint(), { x: b.x, y: b.y, w: b.width, h: b.height })) hidePopup();
+  }, 100);
 }
 
 function showPopup() {
@@ -220,10 +231,12 @@ function showPopup() {
   popupWin.showInactive();
   popupWin.setAlwaysOnTop(true, 'screen-saver');
   armPopupTimer();
+  watchPopup();
 }
 
 function hidePopup() {
   clearTimeout(popupTimer);
+  clearInterval(popupWatch);
   if (popupWin && popupWin.isVisible()) { popupWin.setFocusable(false); popupWin.hide(); }
 }
 

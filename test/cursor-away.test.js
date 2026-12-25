@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { boxOf, distance, awayTracker, PAD, AWAY } = require('../main/cursor-away');
+const { boxOf, distance, awayTracker, popupTracker, PAD, AWAY } = require('../main/cursor-away');
 
 const rows = [{ x: 100, y: 200, w: 300, h: 30 }, { x: 100, y: 260, w: 280, h: 30 }, { x: 100, y: 500, w: 320, h: 30 }];
 
@@ -52,4 +52,37 @@ test('шаг назад к списку обнуляет накопленный 
   assert.strictEqual(check({ x: 300, y: 55 }), false); // отошли на 40
   assert.strictEqual(check({ x: 300, y: 80 }), false); // вернулись ближе
   assert.strictEqual(check({ x: 300, y: 50 }), false); // снова отошли, но заново считаем с нуля
+});
+
+// окно цены 300×400 открыто справа от курсора: курсор в (100, 100), окно с (124, 124)
+const popup = { x: 124, y: 124, w: 300, h: 400 };
+
+test('окно цены: пока курсор стоит у предмета или идёт к окну, оно остаётся', () => {
+  const gone = popupTracker();
+  for (const p of [[100, 100], [100, 100], [110, 120], [118, 140], [130, 150]]) assert.equal(gone({ x: p[0], y: p[1] }, popup), false);
+});
+
+test('окно цены: вышел за рамку — закрывается сразу, задетый край не в счёт', () => {
+  const gone = popupTracker();
+  gone({ x: 100, y: 100 }, popup);
+  assert.equal(gone({ x: 200, y: 200 }, popup), false);
+  assert.equal(gone({ x: 430, y: 200 }, popup), false); // на 6 за правым краем
+  assert.equal(gone({ x: 450, y: 200 }, popup), true);
+});
+
+test('окно цены: увёл курсор прочь, не заходя в окно, — закрывается', () => {
+  const gone = popupTracker();
+  gone({ x: 100, y: 100 }, popup);
+  assert.equal(gone({ x: 80, y: 100 }, popup), false);
+  assert.equal(gone({ x: 20, y: 100 }, popup), true);
+});
+
+test('окно цены: само изменило размер под неподвижным курсором — не закрывается', () => {
+  const gone = popupTracker();
+  gone({ x: 100, y: 100 }, popup);
+  assert.equal(gone({ x: 200, y: 450 }, popup), false); // внутри
+  const lower = { x: 124, y: 124, w: 300, h: 200 }; // пришла пустая выдача, окно стало ниже
+  assert.equal(gone({ x: 200, y: 450 }, lower), false);
+  assert.equal(gone({ x: 200, y: 450 }, lower), false);
+  assert.equal(gone({ x: 200, y: 520 }, lower), true); // а вот увод мыши после этого закрывает
 });
