@@ -186,6 +186,41 @@
     return m;
   }
 
+  // Распознавание иногда теряет слова названия, а остаток совпадает с другим предметом: из «Древняя руна извлечения»
+  // получается «Сфера извлечения», из «Совершенная сфера усиления» дешёвая «Сфера усиления». Шрифт в списке один, поэтому
+  // по ширине строки (самой широкой из прочтений) видно, сколько в ней знаков. Если названия на такую строку не хватает,
+  // берём то, что кончается так же и подходит по длине, а без него не верим чтению короче самого полного.
+  function charWidth(reads) {
+    const all = reads.filter((r) => r.ln.text.length >= 8).map((r) => r.ln.w / r.ln.text.length).sort((a, b) => a - b);
+    return all.length >= 4 ? all[Math.floor(all.length / 2)] : 0;
+  }
+  const letters = (s) => (norm(s).match(/\p{L}/gu) || []).length;
+  function dropCut(reads, index, tol, charW) {
+    if (!charW) return reads;
+    const right = (r) => r.ln.x + r.ln.w;
+    return reads.map((r) => {
+      if (!r.m) return r;
+      // чужая ширина в счёт, только если в том прочтении действительно больше букв: бывает, что в строку попадают значки
+      // рун слева, и она становится шире без единого нового слова
+      const fuller = reads.filter((o) => o === r || (Math.abs(right(o) - right(r)) <= tol && letters(o.text) >= letters(r.text) + 3));
+      const chars = Math.max(...fuller.map((o) => o.ln.w)) / charW;
+      const read = norm(canon(r.text));
+      const extra = Math.max(0, r.ln.text.length - read.length); // количество, «Skill:» и прочее вокруг названия
+      if (norm(r.m.item.name).length + extra >= chars * 0.8) return r;
+      const words = read.split(' ');
+      for (let i = 0; i < words.length; i++) {
+        const same = index.filter((e) => e.n.endsWith(` ${words.slice(i).join(' ')}`));
+        if (!same.length) continue;
+        const fit = same.filter((e) => Math.abs(e.n.length + extra - chars) <= chars * 0.15);
+        if (fit.length === 1) return { ...r, m: { item: fit[0].it, exact: false, score: MIN_SCORE } };
+        break;
+      }
+      // названия длиннее не нашлось: отбрасываем, только если другое прочтение правда видело в строке больше букв.
+      // Иначе это просто корявое прочтение того же названия
+      return fuller.length > 1 ? { ...r, m: null } : r;
+    });
+  }
+
   function recognizeRows(ocrs, index) {
     const cands = [];
     for (const ocr of ocrs) {
@@ -235,7 +270,11 @@
         if (quality(r) > quality(g.ref)) g.ref = r;
       } else groups.push({ ref: r, reads: [r] });
     }
+    const cut = Math.max(16, (ocrs.length ? ocrs[0].width || 0 : 0) * 0.012);
+    const charW = charWidth(cands);
     const rowsOut = groups.map((g) => {
+      g.reads = dropCut(g.reads, index, cut, charW);
+      g.ref = g.reads.reduce((a, b) => (quality(b) > quality(a) ? b : a));
       const row = { ...g.ref, readCount: g.reads.length, qtyConflict: false };
       // название точно прочиталось хотя бы в одном проходе — «≈» не нужен
       if (row.m && !row.m.exact && g.reads.some((r) => r.m && r.m.exact && r.m.item === row.m.item)) row.m = { ...row.m, exact: true, alts: undefined };

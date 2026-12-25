@@ -142,3 +142,27 @@ test('цены: один знак после точки и без «0.00005»', 
   assert.deepEqual([10, 10.04, 10.5, 2.96, 0, 0.047, 0.00005, 100.4].map(Evaluate.fmt), ['10', '10', '10.5', '3', '0', '<0.1', '<0.1', '100']);
   assert.equal(Evaluate.money(0.00005, 0.0033), '<0.1 Ex');
 });
+
+// строки списка: шрифт один (ширина по числу знаков), все прижаты к правому краю
+const row = (text, y) => ({ text, x: 600 - text.length * 10, y, w: text.length * 10, h: 14 });
+const names = ['Orb of Augmentation', 'Perfect Orb of Augmentation', 'Orb of Extraction', 'Ancient Rune of Extraction', 'Orb of Chance', 'Vaal Orb', 'Mystic Alloy', 'Swift Alloy'];
+const cutIndex = Match.buildIndex(names.map((name) => ({ name, value: 1 })));
+const filler = () => [row('1x Orb of Chance', 200), row('1x Vaal Orb', 240), row('1x Mystic Alloy', 280), row('1x Swift Alloy', 320)];
+const read = (ocrs) => Match.recognizeRows(ocrs, cutIndex).find((r) => r.ln.y === 100).m;
+
+test('обрезанное название не выдаётся за другой предмет, если другой проход видел строку целиком', () => {
+  const m = read([ocr(row('1x Perfct 0rb of Augmentatn', 100), ...filler()), ocr(row('Orb of Augmentation', 100))]);
+  assert.equal(m.item.name, 'Perfect Orb of Augmentation');
+});
+
+test('потерянные слова названия восстанавливаются по ширине строки', () => {
+  // крупный проход прочитал от «Ancient Rune of Extraction» только конец, а полная строка не разобралась
+  const m = read([ocr(row('1x Xq zzzzzzz wk Extraction', 100), ...filler()), ocr(row('1x rb of Extraction', 100))]);
+  assert.equal(m && m.item.name, 'Ancient Rune of Extraction');
+});
+
+test('значки рун, попавшие в строку, не отменяют прочитанное название', () => {
+  const junk = { ...row('4.1 Orb of Extraction', 100), x: 200, w: 400 };
+  const m = read([ocr(row('Orb of Extraction', 100), ...filler()), ocr(junk)]);
+  assert.equal(m && m.item.name, 'Orb of Extraction');
+});
