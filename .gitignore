@@ -4,3 +4,4 @@ dist-new/
 data/
 test-screens/
 *.log
+src/bin/

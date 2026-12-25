@@ -1,18 +1,20 @@
 'use strict';
 // Лёгкий снимок части экрана для автопоказа. Снимок экрана средствами Electron занимает около 0,15 с и столько же процессорного
-// времени каждый раз, а автопоказ смотрит на экран несколько раз в секунду. Постоянно работающий помощник (grab-worker.ps1)
+// времени каждый раз, а автопоказ смотрит на экран несколько раз в секунду. Постоянно работающий помощник (helper.cs, запасной grab-worker.ps1)
 // копирует нужный прямоугольник обычным системным вызовом GDI: около 2 мс процессора вместо ~100. Картинка идёт прямо в память
 // программы, на диск не пишется. Если помощник не запустился (например, PowerShell ограничен политикой), остаётся прежний способ.
 
 const { spawn } = require('child_process');
 const os = require('os');
 const path = require('path');
+const { helperCommand } = require('./helper');
 
 const START_MS = 20000; // сколько ждать, пока помощник скомпилирует свой код (один раз при запуске)
 const FRAME_MS = 4000;
 
 class Grabber {
-  constructor({ script = path.join(__dirname, 'grab-worker.ps1') } = {}) {
+  // script: свой скрипт PowerShell вместо обычного помощника (для проверок)
+  constructor({ script = null } = {}) {
     this.script = script;
     this.proc = null;
     this.ready = null; // Promise, пока помощник запускается или работает
@@ -28,7 +30,8 @@ class Grabber {
   start() {
     if (this.ready) return this.ready;
     this.ready = new Promise((resolve, reject) => {
-      const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.script], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+      const command = this.script ? helperCommand('grab', this.script, [], false) : helperCommand('grab', path.join(__dirname, 'grab-worker.ps1'));
+      const proc = spawn(...command, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
       this.proc = proc;
       // помощник не должен мешать игре: он уступает процессор всем остальным
       try { os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* не вышло: работает как обычно */ }

@@ -1,8 +1,9 @@
 'use strict';
-// Следит за активным окном (fgwatch.ps1) и говорит, можно ли сейчас держать горячие клавиши:
+// Следит за активным окном (помощник src/helper.cs, запасной fgwatch.ps1) и говорит, можно ли сейчас держать горячие клавиши:
 // да, когда активна игра или окно самой программы.
 const { spawn } = require('child_process');
 const path = require('path');
+const { helperCommand } = require('../src/helper');
 
 // PathOfExile.exe, PathOfExileSteam.exe, …_x64.exe; заголовок «Path of Exile 2» отличает вторую часть от первой.
 // Через GeForce NOW заголовок начинается так же.
@@ -24,7 +25,7 @@ class GameWatch {
 
   start() {
     if (this.proc) return;
-    this.proc = this.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'fgwatch.ps1'), String(this.ownPid)],
+    this.proc = this.spawn(...helperCommand('watch', path.join(__dirname, 'fgwatch.ps1'), [String(this.ownPid)]),
       { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (d) => this.feed(d));

@@ -1,7 +1,8 @@
 'use strict';
-// Обёртка над keysend.ps1: один постоянный процесс PowerShell, чтобы нажатие Ctrl+C не ждало его запуска (около полусекунды).
+// Обёртка над помощником нажатий (src/helper.cs, запасной keysend.ps1): один постоянный процесс, чтобы нажатие Ctrl+C не ждало запуска.
 const { spawn } = require('child_process');
 const path = require('path');
+const { helperCommand } = require('../src/helper');
 
 // Основная клавиша сочетания в виртуальный код Windows: «Ctrl+D» → D, «F7» → F7. Неизвестную возвращает как null.
 function vkOf(accel) {
@@ -18,7 +19,7 @@ class KeySender {
 
   start() {
     if (this.proc) return this.ready;
-    this.proc = this.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'keysend.ps1')],
+    this.proc = this.spawn(...helperCommand('send', path.join(__dirname, 'keysend.ps1')),
       { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     this.proc.stdout.setEncoding('utf8');
     // если помощник не запустился или сразу завершился, ожидание всё равно заканчивается

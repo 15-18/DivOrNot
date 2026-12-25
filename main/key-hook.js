@@ -1,9 +1,10 @@
 'use strict';
-// Управляет помощником keyhook.ps1, который забирает клавиши оценки раньше игры (иначе персонаж идёт за буквой D).
+// Управляет помощником (src/helper.cs, запасной keyhook.ps1), который забирает клавиши оценки раньше игры (иначе персонаж идёт за буквой D).
 // Обычные горячие клавиши остаются зарегистрированными: если помощник не работает, срабатывают они.
 const { spawn } = require('child_process');
 const path = require('path');
 const { vkOf } = require('./keysender');
+const { helperCommand } = require('../src/helper');
 
 const MODS = { ctrl: 1, control: 1, commandorcontrol: 1, cmdorctrl: 1, alt: 2, shift: 4 };
 
@@ -34,7 +35,7 @@ class KeyHook {
 
   start() {
     if (this.proc) return;
-    this.proc = this.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'keyhook.ps1'), String(this.ownPid)],
+    this.proc = this.spawn(...helperCommand('hook', path.join(__dirname, 'keyhook.ps1'), [String(this.ownPid)]),
       { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (d) => this.feed(d));

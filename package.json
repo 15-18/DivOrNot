@@ -7,8 +7,11 @@
   "main": "main/main.js",
   "author": "personal",
   "scripts": {
+    "prestart": "node tools/build-helper.js",
     "start": "electron .",
+    "pretest": "node tools/build-helper.js",
     "test": "node --test \"test/*.test.js\"",
+    "predist": "node tools/build-helper.js",
     "dist": "electron-builder --win nsis --publish never",
     "icon": "electron tools/make-icon.js",
     "audit": "node tools/audit.js"
