@@ -1,3 +1,9 @@
+**New in 0.0.6**
+
+- About 200 MB less memory: the four background helpers that pressed keys, watched the active window and copied parts of the screen are now one small program instead of PowerShell. It is compiled from `src/helper.cs` when the app is built; if it cannot start, the old scripts are used.
+- The price window closes as soon as you move the cursor out of it.
+- Fixed: when text recognition lost words of a long name, an Expedition reward could be priced as a different, cheaper item.
+
 **New in 0.0.4**
 
 - Beta, off by default: an Expedition explosive route drawn over the open map (Settings). The number of explosives is read from the screen. The placement range is still an estimate and the feature has not been tested inside the game.
