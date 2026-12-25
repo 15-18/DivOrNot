@@ -16,6 +16,17 @@ const DEADLINE_MS = 80 * 60 * 1000;
 const GAP_MS = 45 * 1000; // не чаще: сайт отказывает и тогда, когда видимые лимиты не превышены
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Источники иногда не отвечают с первого раза (так сорвался запуск 2026-12-24): ждём и пробуем ещё, причину пишем в журнал
+async function retry(what, get, { tries = 3, pauseMs = 90 * 1000 } = {}) {
+  for (let i = 1; ; i++) {
+    try { return await get(); } catch (e) {
+      console.log(`не получено: ${what} (попытка ${i} из ${tries}): ${e.message}`);
+      if (i >= tries) throw new Error(`не получено: ${what}: ${e.message}`);
+      await sleep(pauseMs);
+    }
+  }
+}
+
 async function main() {
   const [file, flag, count] = process.argv.slice(2);
   if (!file) throw new Error('укажи файл: node tools/update-prices.js prices.json');
@@ -25,14 +36,20 @@ async function main() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'divornot-prices-'));
   const userAgent = 'DivOrNot-prices/1.0';
   const rewards = new Rewards({ dataDir, userAgent });
-  const list = (await rewards.refresh()).items;
-  if (!list.length) throw new Error('не получен список наград: ' + rewards.snapshot().error);
+  const list = await retry('список наград', async () => {
+    const got = (await rewards.refresh()).items;
+    if (!got.length) throw new Error(rewards.snapshot().error || 'пустой список');
+    return got;
+  });
   const ninja = new Ninja({ dataDir, userAgent });
-  const snap = await ninja.current('', { waitMs: 60000 });
-  if (!snap.items.length) throw new Error('не получены цены poe.ninja');
+  const snap = await retry('цены poe.ninja', async () => {
+    const got = await ninja.current('', { waitMs: 60000 });
+    if (!got.items.length) throw new Error((ninja.lastError && ninja.lastError.message) || 'пусто');
+    return got;
+  });
   const client = new TradeClient({ userAgent });
   const data = new TradeData({ client, dataDir });
-  await data.ready();
+  await retry('справочники трейда', () => data.ready());
 
   const value = new Map(snap.items.filter((i) => i.value != null).map((i) => [i.name, i.value]));
   const rate = async (id) => (id === 'divine' ? 1 : value.get(data.currencyName.get(id)) ?? null);
