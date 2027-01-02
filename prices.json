@@ -1,0 +1,218 @@
+{
+ "version": 1,
+ "updatedAt": 1798888509175,
+ "leagues": {
+  "Conquerors of Wraeclast": {
+   "Aldur's Saga": {
+    "value": null,
+    "total": 0,
+    "at": 1798886310412
+   },
+   "Rain of Blades (Level 20)": {
+    "value": 0.002988,
+    "total": 1011,
+    "at": 1798886355393
+   },
+   "Wardbound Minions (Level 20)": {
+    "value": 0.002988,
+    "total": 704,
+    "at": 1798886400511
+   },
+   "Voltaic Barrier (Level 20)": {
+    "value": 0.008964,
+    "total": 573,
+    "at": 1798886445426
+   },
+   "Hollow Shell (Level 20)": {
+    "value": 0.0747,
+    "total": 284,
+    "at": 1798886490538
+   },
+   "Explosive Transmutation (Level 20)": {
+    "value": 0.017928,
+    "total": 748,
+    "at": 1798886610550
+   },
+   "Animus Splinters (Level 20)": {
+    "value": 0.026892,
+    "total": 503,
+    "at": 1798886656563
+   },
+   "Skyfall (Level 20)": {
+    "value": 0.002988,
+    "total": 1411,
+    "at": 1798886701579
+   },
+   "Triskelion Cascade (Level 20)": {
+    "value": 0.005976,
+    "total": 732,
+    "at": 1798886746541
+   },
+   "Runic Reprieve (Level 20)": {
+    "value": 0.014940000000000002,
+    "total": 461,
+    "at": 1798886791516
+   },
+   "Leylines (Level 20)": {
+    "value": 0.04286,
+    "total": 432,
+    "at": 1798886911538
+   },
+   "Animus Exchange (Level 20)": {
+    "value": 0.00747,
+    "total": 541,
+    "at": 1798886957572
+   },
+   "Verisium Manifestations (Level 20)": {
+    "value": 0.002988,
+    "total": 783,
+    "at": 1798887002510
+   },
+   "Powered by Verisium (Level 20)": {
+    "value": 0.014940000000000002,
+    "total": 448,
+    "at": 1798887047502
+   },
+   "Remnants of Kalguur (Level 20)": {
+    "value": 0.05584,
+    "total": 761,
+    "at": 1798887092553
+   },
+   "Bitter Dead (Level 20)": {
+    "value": 0.04286,
+    "total": 327,
+    "at": 1798887212605
+   },
+   "Conductive Runes (Level 20)": {
+    "value": 0.002988,
+    "total": 1236,
+    "at": 1798887258587
+   },
+   "Repulsion (Level 20)": {
+    "value": 0.053318000000000004,
+    "total": 1005,
+    "at": 1798887303557
+   },
+   "Frostflame Nova (Level 20)": {
+    "value": 0.005976,
+    "total": 502,
+    "at": 1798887348801
+   },
+   "Fragments Of The Past (Level 20)": {
+    "value": 0.022410000000000003,
+    "total": 351,
+    "at": 1798887393592
+   },
+   "Eternal March (Level 20)": {
+    "value": 0.010458000000000002,
+    "total": 397,
+    "at": 1798887513561
+   },
+   "Detonate Living (Level 20)": {
+    "value": 0.004482,
+    "total": 397,
+    "at": 1798887559845
+   },
+   "Healing Runes": {
+    "value": 0.002472,
+    "total": 803,
+    "at": 1798887604688
+   },
+   "Thaumaturgic Flux (Level 14)": {
+    "value": null,
+    "total": 0,
+    "at": 1798887649491
+   },
+   "Thaumaturgic Flux (Level 12)": {
+    "value": null,
+    "total": 0,
+    "at": 1798887694492
+   },
+   "Thaumaturgic Flux (Level 11)": {
+    "value": null,
+    "total": 0,
+    "at": 1798887739561
+   },
+   "Thaumaturgic Flux (Level 10)": {
+    "value": null,
+    "total": 0,
+    "at": 1798887813487
+   },
+   "Thaumaturgic Flux (Level 9)": {
+    "value": null,
+    "total": 0,
+    "at": 1798887858532
+   },
+   "Thaumaturgic Flux (Level 8)": {
+    "value": null,
+    "total": 0,
+    "at": 1798887903500
+   },
+   "Runic Infusion": {
+    "value": 0.013446000000000001,
+    "total": 59,
+    "at": 1798887948764
+   },
+   "Runic Extraction": {
+    "value": 0.05584,
+    "total": 85,
+    "at": 1798887993709
+   },
+   "Fist Of Kalguur": {
+    "value": 0.08376,
+    "total": 72,
+    "at": 1798888038697
+   },
+   "Scouring Flame": {
+    "value": 0.18834,
+    "total": 875,
+    "at": 1798888113782
+   },
+   "Runeforged Blades": {
+    "value": 0.05584,
+    "total": 110,
+    "at": 1798888203786
+   },
+   "Concussive Runes": {
+    "value": 0.08376,
+    "total": 510,
+    "at": 1798888249830
+   },
+   "Greater Vision Rune": {
+    "value": 5,
+    "total": 302,
+    "at": 1798888294669
+   },
+   "Charging Rune": {
+    "value": null,
+    "total": 5,
+    "at": 1798280502716
+   },
+   "Vision Rune": {
+    "value": 27,
+    "total": 28,
+    "at": 1798888339683
+   },
+   "Lesser Vision Rune": {
+    "value": null,
+    "total": 0,
+    "at": 1798888414595
+   },
+   "Grim Pillars (Level 20)": {
+    "value": 0.010458,
+    "total": 487,
+    "at": 1798888508256
+   },
+   "Warding Rune of Desperation": {
+    "value": 0.040580000000000005,
+    "total": 374,
+    "at": 1798367528136
+   },
+   "Lesser Charging Rune": {
+    "value": null,
+    "total": 0,
+    "at": 1798886265253
+   }
+  }
+ }
+}
